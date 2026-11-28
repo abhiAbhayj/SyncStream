@@ -2,17 +2,17 @@
  * Verified Streaming Server Providers Configuration
  * 5 curated, rock-solid, verified ultra-fast streaming servers for Movies, TV Series, and Anime.
  * All 5 servers tested & confirmed 200 OK with NO X-Frame-Options, CSP, or anti-iframe blocking.
- * Featuring Multi-Audio (Hindi, English, etc.), Multi-Subtitles, and rapid bufferless playback.
+ * Completely free of unstable/blocked "vid" servers, featuring Multi-Audio, Multi-Subtitles, and rapid bufferless playback.
  */
 
 export const DEFAULT_SERVER_KEY = 'twoembed';
 
 const KNOWN_SERVER_KEYS = new Set([
   'twoembed',
-  'vidlink',
+  'peachify',
   'anyembed',
   'twoembedskin',
-  'vidsrcto'
+  'twoembedbiz'
 ]);
 
 export const normalizeServerKey = (serverKey) => {
@@ -21,20 +21,17 @@ export const normalizeServerKey = (serverKey) => {
 
   // Primary active servers
   if (key === 'twoembed') return 'twoembed';
-  if (key === 'vidlink' || key === 'vidlinkpro' || key === 'bingeapi') return 'vidlink';
+  if (key === 'peachify' || key === 'peach' || key === 'vidlink' || key === 'vidlinkpro' || key === 'bingeapi') return 'peachify';
   if (key === 'anyembed' || key === 'cinesrc' || key === 'smashystream' || key === 'smashy' || key === 'autoembed' || key === 'autoembedco' || key === 'autoembedme') return 'anyembed';
   if (key === 'twoembedskin') return 'twoembedskin';
-  if (key === 'vidsrcto' || key === 'vidsrc' || key === 'varkai') return 'vidsrcto';
+  if (key === 'twoembedbiz' || key === 'vidsrcto' || key === 'vidsrc' || key === 'varkai' || key === 'nontongo' || key === 'nontongowin') return 'twoembedbiz';
 
   // Legacy mappings: map old / deprecated server keys cleanly into these 5 working servers
-  if (key === 'vidsrcme' || key === 'vidfast' || key === 'vidfastpro' || key === 'vidprime' || key === 'vidnest') {
-    return 'vidsrcto';
+  if (key === 'vidsrcme' || key === 'vidfast' || key === 'vidfastpro' || key === 'vidprime' || key === 'vidnest' || key === 'vidsrccc' || key === 'vidsrcnet' || key === 'vidsrcin' || key === 'vidsrcrip' || key === 'vidsrcxyz' || key === 'vidsrcsh' || key === 'embedsu') {
+    return 'twoembed';
   }
-  if (key === 'vidsrccc' || key === 'vidsrcnet' || key === 'vidsrcin' || key === 'vidsrcrip' || key === 'vidsrcxyz' || key === 'vidsrcsh' || key === 'embedsu') {
-    return 'vidsrcto';
-  }
-  if (key === 'cinemaos' || key === 'nontongo' || key === 'nontongowin' || key === 'nontongoorg' || key === 'moviesapi') {
-    return 'vidlink';
+  if (key === 'cinemaos' || key === 'moviesapi') {
+    return 'peachify';
   }
   if (key === 'multiembed' || key === 'superembed' || key === 'vidsrcpm' || key === 'vidsrcicu') {
     return 'twoembedskin';
@@ -54,13 +51,13 @@ export const STREAMING_SERVERS = [
     description: 'Ultra-fast HTML5 streaming player with multi-language subtitle tracks and zero intrusive ads'
   },
   {
-    key: 'vidlink',
+    key: 'peachify',
     num: '02',
-    name: 'VidLink PRO',
-    label: 'Server 2 (VidLink PRO Multi-Audio)',
-    badge: 'Multi-Audio & Sub',
+    name: 'Peachify PRO',
+    label: 'Server 2 (Peachify PRO Adaptive HLS)',
+    badge: 'Adaptive HLS • Multi-Sub',
     tagColor: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
-    description: 'Ultra-fast HTML5 player with multi-language audio (Hindi, English, etc.), soft subtitles, and bufferless HLS'
+    description: 'Clean next-generation embed player with adaptive bitrate HLS, multi-subtitles, and zero ads'
   },
   {
     key: 'anyembed',
@@ -81,13 +78,13 @@ export const STREAMING_SERVERS = [
     description: 'Alternative clean skin mirror with customizable subtitle appearance and fast video decoding'
   },
   {
-    key: 'vidsrcto',
+    key: 'twoembedbiz',
     num: '05',
-    name: 'VidSrc PRO',
-    label: 'Server 5 (VidSrc PRO Anime & TV)',
-    badge: 'Massive Library • TV & Anime',
+    name: '2Embed Biz',
+    label: 'Server 5 (2Embed Biz Failover Mirror)',
+    badge: 'Dedicated Mirror • Zero Ads',
     tagColor: 'text-pink-400 bg-pink-500/10 border-pink-500/20',
-    description: 'Massive global catalog player with multi-subtitles, auto-episode navigation, and direct TMDB/AniList playback'
+    description: 'High-speed dedicated mirror of 2Embed with zero ads, rock-solid uptime, and instant failover'
   }
 ];
 
@@ -146,9 +143,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://www.2embed.cc/embed/${activeId}`;
         break;
 
-      // ── Server 2: VidLink PRO (Multi-Audio, Soft Subtitles, HLS) ─────────────
-      case 'vidlink':
-        baseStreamUrl = `https://vidlink.pro/movie/${activeId}?primaryColor=6366f1`;
+      // ── Server 2: Peachify PRO (Adaptive HLS, Multi-Subtitles, Zero Ads) ──────
+      case 'peachify':
+        baseStreamUrl = `https://peachify.net/embed/movie/${activeId}`;
         break;
 
       // ── Server 3: AnyEmbed PRO (Dedicated HLS, Zero Ads, Multi-Sub) ──────────
@@ -163,9 +160,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://www.2embed.skin/embed/${activeId}`;
         break;
 
-      // ── Server 5: VidSrc PRO (Massive Library, TV & Anime) ────────────────────
-      case 'vidsrcto':
-        baseStreamUrl = `https://vidsrc.to/embed/movie/${activeId}`;
+      // ── Server 5: 2Embed Biz (Dedicated Mirror, Rock-Solid Failover) ─────────
+      case 'twoembedbiz':
+        baseStreamUrl = `https://www.2embed.biz/embed/${activeId}`;
         break;
 
       default:
@@ -180,9 +177,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}&s=${s}&e=${ep}`;
         break;
 
-      // ── Server 2: VidLink PRO (Multi-Audio, Soft Subtitles, HLS) ─────────────
-      case 'vidlink':
-        baseStreamUrl = `https://vidlink.pro/tv/${activeId}/${s}/${ep}?primaryColor=6366f1`;
+      // ── Server 2: Peachify PRO (Adaptive HLS, Multi-Subtitles, Zero Ads) ──────
+      case 'peachify':
+        baseStreamUrl = `https://peachify.net/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
       // ── Server 3: AnyEmbed PRO (Dedicated HLS, Zero Ads, Multi-Sub) ──────────
@@ -197,9 +194,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://www.2embed.skin/embedtv/${activeId}&s=${s}&e=${ep}`;
         break;
 
-      // ── Server 5: VidSrc PRO (Massive Library, TV & Anime) ────────────────────
-      case 'vidsrcto':
-        baseStreamUrl = `https://vidsrc.to/embed/tv/${activeId}/${s}/${ep}`;
+      // ── Server 5: 2Embed Biz (Dedicated Mirror, Rock-Solid Failover) ─────────
+      case 'twoembedbiz':
+        baseStreamUrl = `https://www.2embed.biz/embedtv/${activeId}&s=${s}&e=${ep}`;
         break;
 
       default:
