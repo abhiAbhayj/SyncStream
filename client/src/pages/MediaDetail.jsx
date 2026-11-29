@@ -1319,10 +1319,10 @@ export default function MediaDetail() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleSelectServer('peachify')}
+                          onClick={() => handleSelectServer('primesrc')}
                           className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold hover:bg-emerald-500/25 transition cursor-pointer"
                         >
-                          Switch to #02 Peachify PRO (Adaptive HLS)
+                          Switch to #02 PrimeSRC PRO (Fast HLS)
                         </button>
                         {isAniListEntry && (
                           <button

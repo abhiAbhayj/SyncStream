@@ -9,8 +9,8 @@ export default function ServerSelector({
   onToggleAllServers,
   isParty = false
 }) {
-  const primaryServers = servers.slice(0, 5);
-  const remainingCount = Math.max(0, servers.length - 5);
+  const primaryServers = servers.slice(0, 10);
+  const remainingCount = Math.max(0, servers.length - 10);
   const visibleServers = showAllServers ? servers : primaryServers;
   const activeObj = servers.find((s) => s.key === activeServer);
 
@@ -52,16 +52,8 @@ export default function ServerSelector({
         )}
       </div>
 
-      {/* Compact Responsive Grid: Mobile 2-3 cols | Tablet/Laptop 5 cols */}
-      <div
-        className={`grid gap-1.5 ${
-          servers.length <= 5
-            ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
-            : showAllServers
-            ? 'grid-cols-3 sm:grid-cols-5'
-            : 'grid-cols-3 md:grid-cols-6'
-        }`}
-      >
+      {/* Compact Responsive Grid: Mobile 2-3 cols | Tablet/Desktop 5 cols */}
+      <div className="grid gap-1.5 grid-cols-2 sm:grid-cols-3 md:grid-cols-5">
         {visibleServers.map((server, idx) => {
           const isActive = activeServer === server.key;
           const isExtended = idx >= 5;
