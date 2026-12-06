@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Tv, Search, Music, Heart, User, Users, LogOut, X, Zap, ChevronDown, ArrowLeft } from 'lucide-react';
@@ -424,8 +425,8 @@ export default function Navbar() {
       </nav>
 
       {/* ── Join Room Modal ── */}
-      {showJoinModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      {showJoinModal && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/70 backdrop-blur-xl"
             onClick={() => setShowJoinModal(false)}
@@ -477,7 +478,8 @@ export default function Navbar() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

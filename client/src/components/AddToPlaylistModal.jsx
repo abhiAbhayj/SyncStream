@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useMusic } from '../context/MusicContext';
 import { Plus, Check, X, FolderPlus, Music2 } from 'lucide-react';
 
@@ -11,7 +12,7 @@ export default function AddToPlaylistModal({ song, isOpen, onClose }) {
   const [creating, setCreating] = useState(false);
   const songCoverRef = useRef(null);
 
-  if (!isOpen || !song) return null;
+  if (!isOpen || !song || typeof document === 'undefined') return null;
 
   const triggerCoverFly = () => {
     window.dispatchEvent(
@@ -68,8 +69,8 @@ export default function AddToPlaylistModal({ song, isOpen, onClose }) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-2.5 xs:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2.5 xs:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
       <div className="relative w-full max-w-md glass-panel border border-white/15 rounded-3xl p-4 xs:p-5 sm:p-6 space-y-4 shadow-2xl bg-[#13172e]/95 backdrop-blur-2xl">
         
         {/* Modal Header */}
@@ -237,6 +238,7 @@ export default function AddToPlaylistModal({ song, isOpen, onClose }) {
         </button>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

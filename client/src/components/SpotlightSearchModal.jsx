@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useMusic } from '../context/MusicContext';
@@ -218,8 +219,10 @@ export default function SpotlightSearchModal() {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[140] flex items-start justify-center pt-10 xs:pt-14 sm:pt-20 px-2.5 xs:px-3 sm:px-6 overflow-hidden">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-10 xs:pt-14 sm:pt-20 px-2.5 xs:px-3 sm:px-6 overflow-hidden">
       {/* Blurred dark backdrop */}
       <div
         className="fixed inset-0 bg-black/75 backdrop-blur-xl animate-fade-in"
@@ -427,6 +430,7 @@ export default function SpotlightSearchModal() {
           <span className="text-accentCyan font-bold">SyncStream Spotlight</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

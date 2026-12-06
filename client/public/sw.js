@@ -1,5 +1,5 @@
 // SyncStream Service Worker for PWA & Mobile Support
-const CACHE_NAME = 'syncstream-v49-responsive-ui-navbar-fix';
+const CACHE_NAME = 'syncstream-v50-modal-portal-fix';
 
 self.addEventListener('install', (event) => {
   // Activate updated service worker immediately without waiting for tabs to close

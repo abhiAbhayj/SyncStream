@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LogOut, X, AlertTriangle } from 'lucide-react';
@@ -50,18 +51,20 @@ export default function LogoutConfirmModal() {
     }, 3500);
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <>
       {/* Toast Notification when logout is cancelled */}
       {toastMessage && (
-        <div className="fixed top-20 right-4 z-[130] flex items-center gap-2.5 px-4 py-3 bg-[#0c1228]/95 border border-accentCyan/40 text-accentCyan rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.7)] backdrop-blur-md animate-slide-up text-xs font-bold tracking-wide">
+        <div className="fixed top-20 right-4 z-[9998] flex items-center gap-2.5 px-4 py-3 bg-[#0c1228]/95 border border-accentCyan/40 text-accentCyan rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.7)] backdrop-blur-md animate-slide-up text-xs font-bold tracking-wide">
           <span className="w-2 h-2 rounded-full bg-accentCyan animate-ping" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {isOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
           {/* Backdrop */}
           <div 
             className="absolute inset-0 bg-black/75 backdrop-blur-md animate-fade-in"
@@ -134,6 +137,7 @@ export default function LogoutConfirmModal() {
           </div>
         </div>
       )}
-    </>
+    </>,
+    document.body
   );
 }

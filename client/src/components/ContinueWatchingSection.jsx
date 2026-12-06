@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { 
   Play, 
@@ -304,7 +305,7 @@ export default function ContinueWatchingSection() {
   };
 
   return (
-    <section className="relative w-full space-y-3 pt-1 pb-4 sm:pb-6 animate-fade-in overflow-hidden">
+    <section className="relative w-full space-y-3 pt-1 pb-4 sm:pb-6 animate-fade-in overflow-x-clip">
       {/* ── Top Header Row (Responsive for Mobile, Tablet & Laptop) ── */}
       <div className="flex items-center justify-between gap-2.5 px-0.5 sm:px-1 flex-wrap sm:flex-nowrap">
         {/* Title & Pulse Beacon */}
@@ -670,8 +671,8 @@ export default function ContinueWatchingSection() {
       />
 
       {/* ── Floating Undo Toast (Supports Single & Bulk Removals, positioned safely above Mobile Nav) ── */}
-      {undoToast && (
-        <div className="fixed bottom-24 sm:bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-darkCard/95 border border-white/20 text-white shadow-[0_10px_35px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-fade-up max-w-[92vw]">
+      {undoToast && typeof document !== 'undefined' && createPortal(
+        <div className="fixed bottom-24 sm:bottom-20 left-1/2 -translate-x-1/2 z-[9990] flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-darkCard/95 border border-white/20 text-white shadow-[0_10px_35px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-fade-up max-w-[92vw]">
           <span className="text-xs text-gray-300 truncate max-w-[200px] xs:max-w-[260px]">
             {undoToast.isBulk ? (
               <>Cleared <strong>{undoToast.label}</strong> ({undoToast.items?.length || 0})</>
@@ -686,7 +687,8 @@ export default function ContinueWatchingSection() {
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Undo</span>
           </button>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

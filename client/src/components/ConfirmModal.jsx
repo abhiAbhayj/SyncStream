@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, Trash2, X, HeartCrack, Film, Tv, Sparkles, BookOpen, Music2 } from 'lucide-react';
 
 export default function ConfirmModal({
@@ -26,7 +27,7 @@ export default function ConfirmModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onCancel]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const renderIcon = () => {
     switch (iconType) {
@@ -76,8 +77,8 @@ export default function ConfirmModal({
     return 'bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white shadow-rose-500/40 border-rose-400/30';
   };
 
-  return (
-    <div className="fixed inset-0 z-[140] flex items-center justify-center p-3 xs:p-4 bg-black/85 backdrop-blur-md animate-fade-in">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 xs:p-4 bg-black/85 backdrop-blur-md animate-fade-in">
       {/* Backdrop click handler */}
       <div 
         className="absolute inset-0"
@@ -173,6 +174,7 @@ export default function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
