@@ -605,18 +605,6 @@ svg.lucide-play,
    NAV LINK
 ───────────────────────────────────────────── */
 .nav-link { position: relative; transition: color 0.2s ease; }
-.nav-link::after {
-  content: '';
-  position: absolute;
-  width: 0; height: 2px;
-  bottom: -4px; left: 50%;
-  background: linear-gradient(90deg, rgb(var(--accent-cyan)), rgb(var(--accent-purple)));
-  transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
-  transform: translateX(-50%);
-  border-radius: 2px;
-  box-shadow: 0 0 8px rgba(var(--accent-cyan), 0.7);
-}
-.nav-link:hover::after, .nav-link.active::after { width: 100%; }
 
 /* ─────────────────────────────────────────────
    SECTION HEADERS

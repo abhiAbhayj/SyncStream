@@ -1,124 +1,150 @@
 import React from 'react';
 import { Server, ChevronDown, ChevronUp } from 'lucide-react';
 
+const PRIMARY_COUNT = 5;
+
+/**
+ * Responsive, neat streaming server selector panel shared by MediaDetail and WatchParty.
+ * Displays 5 primary mirrors cleanly first (balanced 3x2 grid with expand tile on mobile,
+ * single 5-column row on desktop) and expands smoothly to all 10 verified mirrors.
+ */
 export default function ServerSelector({
   servers = [],
   activeServer,
   onSelectServer,
-  showAllServers,
+  showAllServers = false,
   onToggleAllServers,
   isParty = false
 }) {
-  const primaryServers = servers.slice(0, 10);
-  const remainingCount = Math.max(0, servers.length - 10);
+  const primaryServers = servers.slice(0, PRIMARY_COUNT);
+  const remainingCount = Math.max(0, servers.length - PRIMARY_COUNT);
   const visibleServers = showAllServers ? servers : primaryServers;
   const activeObj = servers.find((s) => s.key === activeServer);
 
   return (
-    <div className="rounded-xl border border-white/10 bg-darkCard/85 px-2.5 py-2 sm:px-3 sm:py-2.5 shadow-lg space-y-2">
-      {/* Compact Header Row */}
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <Server className="w-3.5 h-3.5 text-accentCyan shrink-0" />
-          <span className="text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider shrink-0">
-            Servers
-          </span>
-          <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[9px] sm:text-[10px] font-mono font-semibold text-emerald-400 shrink-0">
-            {servers.length}
-          </span>
-          <span className="text-[10px] sm:text-[11px] text-gray-400 truncate">
-            {activeObj ? `#${activeObj.num} ${activeObj.name}` : activeServer}
-          </span>
-          {isParty && (
-            <span className="hidden md:inline-block text-[10px] text-accentPurple/90 font-mono shrink-0">
-              • Party Sync
-            </span>
-          )}
+    <div className="rounded-2xl border border-white/10 bg-darkCard/90 p-3 sm:p-4 shadow-lg space-y-3">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="w-7 h-7 rounded-lg bg-accentCyan/10 border border-accentCyan/20 flex items-center justify-center shrink-0">
+            <Server className="w-3.5 h-3.5 text-accentCyan" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-extrabold text-white uppercase tracking-wider shrink-0">
+                Servers
+              </span>
+              <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/25 text-[10px] font-mono font-semibold text-emerald-400 shrink-0">
+                {servers.length} Online
+              </span>
+              {isParty && (
+                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md bg-accentPurple/15 border border-accentPurple/25 text-[10px] font-mono font-medium text-accentPurple shrink-0">
+                  Party Sync
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-gray-400 truncate mt-0.5">
+              Active:{' '}
+              <span className="text-gray-200 font-semibold">
+                {activeObj ? `#${activeObj.num} ${activeObj.name}` : activeServer}
+              </span>
+            </p>
+          </div>
         </div>
 
-        {remainingCount > 0 && (
+        {remainingCount > 0 && typeof onToggleAllServers === 'function' && (
           <button
             type="button"
             onClick={onToggleAllServers}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-accentCyan/40 text-[10px] sm:text-[11px] font-semibold text-gray-300 hover:text-white transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] hover:border-accentCyan/40 text-[11px] font-bold text-gray-200 hover:text-white transition cursor-pointer shrink-0"
           >
-            <span>{showAllServers ? 'Less' : `All ${servers.length}`}</span>
+            <span>{showAllServers ? 'Primary 5' : `All ${servers.length}`}</span>
             {showAllServers ? (
-              <ChevronUp className="w-3 h-3 text-accentPurple" />
+              <ChevronUp className="w-3.5 h-3.5 text-accentPurple" />
             ) : (
-              <ChevronDown className="w-3 h-3 text-accentCyan" />
+              <ChevronDown className="w-3.5 h-3.5 text-accentCyan" />
             )}
           </button>
         )}
       </div>
 
-      {/* Compact Responsive Grid: Mobile 2-3 cols | Tablet/Desktop 5 cols */}
-      <div className="grid gap-1.5 grid-cols-2 sm:grid-cols-3 md:grid-cols-5">
+      {/* Balanced Responsive Grid: 2 columns on mobile/tablet, 5 columns on desktop */}
+      <div className="grid gap-2 grid-cols-2 md:grid-cols-5">
         {visibleServers.map((server, idx) => {
           const isActive = activeServer === server.key;
-          const isExtended = idx >= 5;
+          const isExtended = idx >= PRIMARY_COUNT;
           const activeClass = isExtended
-            ? 'border-accentPurple bg-accentPurple/15 text-white ring-1 ring-accentPurple/35'
-            : 'border-accentCyan bg-accentCyan/15 text-white ring-1 ring-accentCyan/35';
+            ? 'border-accentPurple/70 bg-accentPurple/15 text-white shadow-[0_0_16px_rgba(var(--accent-purple),0.22)]'
+            : 'border-accentCyan/70 bg-accentCyan/15 text-white shadow-[0_0_16px_rgba(var(--accent-cyan),0.22)]';
+          const idleClass =
+            'border-white/10 bg-white/[0.03] text-gray-300 hover:bg-white/[0.07] hover:border-white/20 hover:text-white';
+          const dotClass = isActive
+            ? isExtended
+              ? 'bg-accentPurple shadow-[0_0_8px_rgba(var(--accent-purple),0.9)]'
+              : 'bg-accentCyan shadow-[0_0_8px_rgba(var(--accent-cyan),0.9)]'
+            : 'bg-emerald-400/70';
 
           return (
             <button
               key={server.key}
               type="button"
               onClick={() => onSelectServer(server.key)}
-              title={`${server.label} — ${server.description || server.badge}`}
-              className={`group text-left px-2 py-1.5 rounded-lg border transition-all duration-150 cursor-pointer flex flex-col justify-center gap-0.5 min-w-0 active:scale-[0.98] ${
-                isActive
-                  ? activeClass
-                  : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/25 text-gray-300 hover:text-white'
+              title={server.description || server.label}
+              className={`group flex flex-col justify-between text-left px-3 py-2.5 rounded-xl border transition-all duration-150 cursor-pointer min-w-0 ${
+                isActive ? activeClass : idleClass
               }`}
             >
-              <div className="flex items-center justify-between gap-1 w-full">
+              <div className="flex items-center justify-between gap-2 w-full min-w-0">
                 <span
-                  className={`text-[9px] sm:text-[10px] font-mono font-bold shrink-0 ${
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
                     isActive
                       ? isExtended
-                        ? 'text-accentPurple'
-                        : 'text-accentCyan'
-                      : 'text-gray-500'
+                        ? 'bg-accentPurple/25 text-accentPurple'
+                        : 'bg-accentCyan/25 text-accentCyan'
+                      : 'bg-white/[0.06] text-gray-400 group-hover:text-gray-200'
                   }`}
                 >
                   #{server.num}
                 </span>
-                <span
-                  className={`text-[8px] sm:text-[9px] font-medium truncate ${
-                    isActive
-                      ? isExtended
-                        ? 'text-purple-200'
-                        : 'text-cyan-200'
-                      : 'text-gray-500 group-hover:text-gray-300'
-                  }`}
-                >
-                  {server.badge}
+
+                <span className="inline-flex items-center gap-1 min-w-0 shrink-0">
+                  {isActive && (
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-wider ${
+                        isExtended ? 'text-accentPurple' : 'text-accentCyan'
+                      }`}
+                    >
+                      Active
+                    </span>
+                  )}
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
                 </span>
               </div>
-              <div className="text-[11px] sm:text-xs font-semibold leading-tight truncate w-full">
-                {server.name}
+
+              <div className="mt-1.5 min-w-0">
+                <div className="text-xs sm:text-[13px] font-bold text-white truncate leading-snug">
+                  {server.name}
+                </div>
+                <div className="text-[10px] text-gray-400 truncate mt-0.5 leading-tight">
+                  {server.badge}
+                </div>
               </div>
             </button>
           );
         })}
 
-        {!showAllServers && remainingCount > 0 && (
+        {/* Mobile/Tablet grid balancer: completes 3x2 grid when collapsed to 5 primary mirrors */}
+        {!showAllServers && remainingCount > 0 && typeof onToggleAllServers === 'function' && (
           <button
             type="button"
             onClick={onToggleAllServers}
-            className="text-left px-2 py-1.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.06] hover:border-accentCyan/40 text-gray-300 hover:text-accentCyan transition cursor-pointer flex flex-col justify-center gap-0.5 min-w-0 active:scale-[0.98]"
+            className="flex md:hidden flex-col items-center justify-center gap-1 px-3 py-2.5 rounded-xl border border-dashed border-white/15 bg-white/[0.02] hover:bg-white/[0.06] hover:border-accentCyan/40 text-gray-300 hover:text-white transition cursor-pointer"
           >
-            <div className="flex items-center justify-between w-full">
-              <span className="text-[9px] sm:text-[10px] font-mono font-bold text-accentCyan">
-                +{remainingCount}
-              </span>
-              <ChevronDown className="w-3 h-3 text-accentCyan shrink-0" />
-            </div>
-            <div className="text-[11px] sm:text-xs font-semibold leading-tight truncate w-full">
-              More Servers
-            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-accentCyan">
+              <span>+{remainingCount} More</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </span>
+            <span className="text-[10px] text-gray-400">View all {servers.length}</span>
           </button>
         )}
       </div>

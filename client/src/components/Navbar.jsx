@@ -179,8 +179,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* ── Tablet & Desktop Nav (md+) with Frosted Glass Hover Pill ── */}
-          <div className="hidden md:flex items-center gap-0.5 lg:gap-1.5">
+          {/* ── Tablet & Desktop Nav (md+) Simple Clean Links ── */}
+          <div className="hidden md:flex items-center gap-1 lg:gap-2">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const active = isActive(link.path);
@@ -188,17 +188,14 @@ export default function Navbar() {
                 <Link
                   key={link.path}
                   to={link.path}
-                  className={`group nav-link relative flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 lg:py-2 rounded-xl font-manrope tracking-wider uppercase text-[11px] lg:text-xs font-bold border transition-all duration-200 ${
+                  className={`group relative flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 lg:py-2 rounded-lg font-manrope tracking-wider uppercase text-[11px] lg:text-xs font-bold transition-colors duration-200 ${
                     active
-                      ? 'text-white bg-white/[0.11] border-white/20 backdrop-blur-md shadow-[0_4px_18px_rgba(var(--accent-cyan),0.18)]'
-                      : 'text-gray-300 border-transparent hover:text-white hover:bg-white/[0.08] hover:border-white/15 hover:backdrop-blur-md hover:shadow-[0_4px_16px_rgba(0,0,0,0.3)]'
+                      ? 'text-white'
+                      : 'text-gray-400 hover:text-white'
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 lg:w-4 lg:h-4 transition-transform duration-200 group-hover:scale-110 ${active ? (link.color || 'text-accentCyan') : 'text-gray-400 group-hover:text-accentCyan'}`} />
                   <span>{link.label}</span>
-                  {active && (
-                    <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-5 h-[2px] rounded-full bg-accentCyan shadow-[0_0_8px_rgba(99,210,255,0.9)]" />
-                  )}
                 </Link>
               );
             })}

@@ -83,7 +83,9 @@ export default function Home() {
       if (el) {
         setTabPillStyle({
           left: el.offsetLeft,
+          top: el.offsetTop,
           width: el.offsetWidth,
+          height: el.offsetHeight,
           ready: true
         });
       }
@@ -91,9 +93,16 @@ export default function Home() {
     updatePill();
     const raf = requestAnimationFrame(updatePill);
     window.addEventListener('resize', updatePill);
+    let ro = null;
+    const container = tabButtonRefs.current[activeTab]?.parentElement;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      ro = new ResizeObserver(updatePill);
+      ro.observe(container);
+    }
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', updatePill);
+      if (ro) ro.disconnect();
     };
   }, [activeTab]);
 
@@ -544,17 +553,19 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ── Category Tabs (Sliding Magnetic Pill) ── */}
-      <div className="w-full overflow-x-auto pb-1.5 scrollbar-none">
-        <div className="relative inline-flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-darkCard/70 border border-white/10 backdrop-blur-xl shadow-lg">
+      {/* ── Category Tabs (Responsive 2x2 Grid on Mobile, Inline Row on Desktop) ── */}
+      <div className="w-full pb-1">
+        <div className="relative grid grid-cols-2 md:inline-flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-darkCard/70 border border-white/10 backdrop-blur-xl shadow-lg w-full md:w-auto">
           {/* Gliding Active Neon Pill */}
           {tabPillStyle.ready && (
             <div
               aria-hidden="true"
-              className="absolute top-1.5 bottom-1.5 rounded-xl bg-gradient-to-r from-accentCyan/25 via-accentPurple/20 to-accentCyan/25 border-2 border-accentCyan shadow-[0_0_18px_rgba(var(--accent-cyan),0.45)] pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+              className="absolute rounded-xl bg-gradient-to-r from-accentCyan/25 via-accentPurple/20 to-accentCyan/25 border border-accentCyan/80 shadow-[0_0_16px_rgba(var(--accent-cyan),0.35)] pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
               style={{
+                top: `${tabPillStyle.top ?? 6}px`,
                 left: `${tabPillStyle.left}px`,
-                width: `${tabPillStyle.width}px`
+                width: `${tabPillStyle.width}px`,
+                height: tabPillStyle.height ? `${tabPillStyle.height}px` : 'auto'
               }}
             />
           )}
@@ -567,14 +578,14 @@ export default function Home() {
                 key={tab.id}
                 ref={(el) => { tabButtonRefs.current[tab.id] = el; }}
                 onClick={() => handleTabChange(tab.id)}
-                className={`group relative z-10 flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-black tracking-wide transition-colors duration-300 shrink-0 active:scale-95 cursor-pointer ${
+                className={`group relative z-10 flex items-center justify-center md:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-4 md:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs md:text-sm font-black tracking-wide transition-colors duration-300 min-w-0 md:shrink-0 active:scale-95 cursor-pointer ${
                   isSelected
                     ? 'text-white'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                <Icon className={`relative w-4 h-4 transition-all duration-300 ${isSelected ? `${tab.color} scale-110` : `${tab.color} opacity-75 group-hover:opacity-100 group-hover:scale-110`}`} />
-                <span className="relative font-black">{tab.label}</span>
+                <Icon className={`relative w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-all duration-300 ${isSelected ? `${tab.color} scale-110` : `${tab.color} opacity-75 group-hover:opacity-100 group-hover:scale-110`}`} />
+                <span className="relative font-black truncate">{tab.label}</span>
               </button>
             );
           })}

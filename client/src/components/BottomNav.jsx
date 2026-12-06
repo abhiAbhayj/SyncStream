@@ -50,17 +50,17 @@ export default function BottomNav() {
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 w-full z-50 border-t border-white/15 px-2 py-1 bg-[#080c1c]/95 backdrop-blur-2xl pb-[max(0.35rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(0,0,0,0.75)] select-none">
       <div ref={containerRef} className="relative flex items-center justify-between w-full max-w-lg mx-auto">
-        {/* Sliding Gooey Neon Active Pill & Top Notch */}
+        {/* Simple Active Dot Indicator */}
         {indicator.visible && (
           <div
             aria-hidden="true"
-            className="absolute inset-y-0.5 rounded-2xl bg-gradient-to-b from-accentCyan/20 via-accentPurple/15 to-transparent border border-accentCyan/35 shadow-[0_0_18px_rgba(var(--accent-cyan),0.28)] pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex justify-center"
+            className="absolute bottom-0.5 flex justify-center pointer-events-none transition-all duration-300 ease-out"
             style={{
               left: `${indicator.left}px`,
               width: `${indicator.width}px`
             }}
           >
-            <span className="w-7 xs:w-8 h-[3px] -mt-[1px] rounded-full bg-gradient-to-r from-accentCyan via-accentPurple to-accentPink shadow-[0_0_12px_rgba(var(--accent-cyan),0.95)]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-accentCyan shadow-[0_0_6px_rgba(var(--accent-cyan),0.8)]" />
           </div>
         )}
 

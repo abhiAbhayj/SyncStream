@@ -1182,11 +1182,11 @@ export default function MediaDetail() {
           {/* Stream Engine Selector: Ad-Free Direct Stream vs Mirror Servers */}
           {playbackMode === 'solo-embed' && (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-gradient-to-r from-darkCard via-black/40 to-darkCard border border-darkBorder shadow-lg">
-              <div className="flex items-center gap-2 overflow-x-auto">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={handleSelectDirectStream}
                   disabled={!directStream?.streamUrl && !isResolvingStream}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     streamSourceMode === 'direct' && directStream?.streamUrl
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm shadow-emerald-500/20'
                       : (directStream?.streamUrl 
@@ -1195,8 +1195,8 @@ export default function MediaDetail() {
                   }`}
                   title={directStream?.streamUrl ? 'Ad-free direct stream extracted' : 'Resolving direct stream...'}
                 >
-                  <Zap className={`w-3.5 h-3.5 ${streamSourceMode === 'direct' && directStream?.streamUrl ? 'text-emerald-400 fill-current' : 'text-gray-400'}`} />
-                  <span>⚡ 100% Ad-Free Direct Stream</span>
+                  <Zap className={`w-3.5 h-3.5 shrink-0 ${streamSourceMode === 'direct' && directStream?.streamUrl ? 'text-emerald-400 fill-current' : 'text-gray-400'}`} />
+                  <span>Ad-Free Direct</span>
                   {directStream?.streamUrl && (
                     <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
                       Ready
@@ -1209,14 +1209,14 @@ export default function MediaDetail() {
 
                 <button
                   onClick={() => setStreamSourceMode('embed')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     streamSourceMode === 'embed'
                       ? 'bg-accentCyan/20 text-accentCyan border border-accentCyan/40 shadow-sm shadow-accentCyan/20'
                       : 'bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10'
                   }`}
                 >
-                  <Server className="w-3.5 h-3.5" />
-                  <span>🌐 Mirror Servers (15 Mirrors)</span>
+                  <Server className="w-3.5 h-3.5 shrink-0" />
+                  <span>Mirror Servers ({STREAMING_SERVERS.length})</span>
                 </button>
               </div>
 
