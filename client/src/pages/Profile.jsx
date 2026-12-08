@@ -70,62 +70,62 @@ const THEME_OPTIONS = [
   {
     id: 'cinema-slate',
     name: 'Cinema Slate',
-    vibe: 'Solid Slate & Oceanic Azure',
+    vibe: 'Matte Graphite • Glacier Indigo',
     icon: Film,
     iconColor: 'text-sky-400',
-    iconBg: 'bg-sky-500/10 border-sky-400/30',
-    desc: 'Deep Prussian charcoal base mixed with fluid oceanic sky-blue gradient accents. Crisp, ultra-clean studio contrast.',
-    swatch: ['#0b0f17', '#151b26', '#38bdf8', '#f8fafc', '#f59e0b']
+    iconBg: 'bg-sky-500/10 border-sky-400/25',
+    desc: 'Matte charcoal graphite canvas with a crisp glacier-sky to radiant-indigo gradient and warm amber accents.',
+    swatch: ['#0b0e14', '#141923', '#0ea5e9', '#6366f1', '#f59e0b']
   },
   {
     id: 'midnight-velvet',
     name: 'Midnight Velvet',
-    vibe: 'Oil Crimson & Burnt Gold',
+    vibe: 'Matte Onyx • Crimson Velvet',
     icon: Flame,
-    iconColor: 'text-red-500',
-    iconBg: 'bg-red-500/10 border-red-500/30',
-    desc: 'Pitch matte black canvas enriched with deep oil crimson red gradients and molten gold ember highlights.',
-    swatch: ['#09090b', '#18181b', '#ef4444', '#fafafa', '#fbbf24']
+    iconColor: 'text-rose-400',
+    iconBg: 'bg-rose-500/10 border-rose-400/25',
+    desc: 'Deep matte onyx base paired with rich crimson-to-ruby velvet gradients and warm cinema gold highlights.',
+    swatch: ['#0b090c', '#171217', '#e11d48', '#be185d', '#f59e0b']
   },
   {
     id: 'nordic-monolith',
     name: 'Nordic Monolith',
-    vibe: 'Titanium Black & Mint Frost',
+    vibe: 'Matte Carbon • Nordic Teal',
     icon: Compass,
-    iconColor: 'text-cyan-400',
-    iconBg: 'bg-cyan-500/10 border-cyan-400/30',
-    desc: 'Pure solid void black paired with brushed titanium gray and high-contrast electric frost cyan & mint gradients.',
-    swatch: ['#000000', '#111111', '#06b6d4', '#ededed', '#10b981']
+    iconColor: 'text-teal-400',
+    iconBg: 'bg-teal-500/10 border-teal-400/25',
+    desc: 'Ultra-clean matte carbon surfaces with an understated teal-to-ocean steel gradient and sharp neutral contrast.',
+    swatch: ['#08090b', '#121418', '#0d9488', '#0284c7', '#14b8a6']
   },
   {
     id: 'emerald-noir',
     name: 'Emerald Noir',
-    vibe: 'Oil Jade Forest & Aureolin Gold',
+    vibe: 'Matte Pine • Radiant Jade',
     icon: Sparkles,
     iconColor: 'text-emerald-400',
-    iconBg: 'bg-emerald-500/10 border-emerald-500/30',
-    desc: 'Layered dark pine jade oil pigments with radiant mint leaf gradients and rich aureolin gold accents.',
-    swatch: ['#06120e', '#10221c', '#10b981', '#f1f5f9', '#facc15']
+    iconBg: 'bg-emerald-500/10 border-emerald-400/25',
+    desc: 'Quiet matte pine charcoal elevated by balanced emerald-to-deep-jade gradients and champagne gold details.',
+    swatch: ['#070d0b', '#0f1a16', '#10b981', '#0f766e', '#facc15']
   },
   {
     id: 'royal-amethyst',
     name: 'Royal Amethyst',
-    vibe: 'Imperial Violet & Rose Champagne',
+    vibe: 'Matte Plum • Iris Orchid',
     icon: Crown,
-    iconColor: 'text-purple-400',
-    iconBg: 'bg-purple-500/10 border-purple-500/30',
-    desc: 'Deep cosmic midnight abyss with rich Byzantine violet-to-purple gradients and rose champagne highlights.',
-    swatch: ['#0a0a16', '#131428', '#8b5cf6', '#ffffff', '#f43f5e']
+    iconColor: 'text-violet-400',
+    iconBg: 'bg-violet-500/10 border-violet-400/25',
+    desc: 'Matte midnight plum surfaces blended with radiant iris-violet to orchid gradients and soft rose highlights.',
+    swatch: ['#0b0914', '#151226', '#7c3aed', '#c026d3', '#fb7185']
   },
   {
     id: 'amber-solstice',
     name: 'Amber Solstice',
-    vibe: 'Smoked Espresso & Molten Amber',
+    vibe: 'Matte Espresso • Copper Ember',
     icon: Sun,
-    iconColor: 'text-amber-500',
-    iconBg: 'bg-amber-500/10 border-amber-500/30',
-    desc: 'Warm smoked obsidian espresso base with burnished copper-to-molten amber gradients and raw honey gold.',
-    swatch: ['#0c0a09', '#1c1917', '#f97316', '#faf8f5', '#fbbf24']
+    iconColor: 'text-amber-400',
+    iconBg: 'bg-amber-500/10 border-amber-400/25',
+    desc: 'Warm matte espresso obsidian matched with burnished amber-to-terracotta gradients and molten honey gold.',
+    swatch: ['#0d0a08', '#1a1411', '#d97706', '#c2410c', '#fbbf24']
   }
 ];
 
@@ -1080,7 +1080,7 @@ export default function Profile() {
               <span className="text-white font-bold flex items-center gap-1.5">
                 <span
                   className="w-2.5 h-2.5 rounded-full inline-block"
-                  style={{ background: THEME_OPTIONS.find((t) => t.id === theme)?.swatch[2] || '#38bdf8' }}
+                  style={{ background: THEME_OPTIONS.find((t) => t.id === theme)?.swatch[2] || '#0ea5e9' }}
                 />
                 {THEME_OPTIONS.find((t) => t.id === theme)?.name || 'Cinema Slate'}
               </span>
@@ -1781,10 +1781,10 @@ export default function Profile() {
               <div className="space-y-1">
                 <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider font-mono flex items-center gap-1.5">
                   <Palette className="w-3.5 h-3.5 text-accentCyan" />
-                  <span>Dashboard Studio Palettes ({THEME_OPTIONS.length} Colorway Mixers)</span>
+                  <span>Dashboard Themes ({THEME_OPTIONS.length} Matte &amp; Radiant Combos)</span>
                 </h3>
                 <p className="text-xs text-gray-400">
-                  Select a gradient, solid, and oil color combo below. Your choice will only be applied and saved when you click &quot;Save Profile &amp; Dashboard Changes&quot;.
+                  Choose a clean matte surface and radiant accent combo below. Your selection will be saved and applied across the site when you click &quot;Save Profile &amp; Dashboard Changes&quot;.
                 </p>
               </div>
 
@@ -1835,21 +1835,21 @@ export default function Profile() {
                         )}
                       </div>
 
-                      {/* 5-Color Palette Strip */}
+                      {/* Matte Surface + Radiant Gradient Preview Bar */}
                       <div className="mb-2.5">
                         <div className="flex items-center justify-between text-[10px] font-mono text-gray-400 mb-1">
-                          <span>Palette Mixer</span>
-                          <span className="text-gray-500">5-Tone Colorway</span>
+                          <span>Matte &bull; Radiant Duo</span>
+                          <span className="text-gray-500">5-Tone Studio Combo</span>
                         </div>
                         <div className="flex h-3.5 w-full rounded-md overflow-hidden border border-white/10 shadow-inner">
-                          {t.swatch.map((color, cIdx) => (
-                            <div
-                              key={`${color}-${cIdx}`}
-                              title={color}
-                              className="flex-1 h-full"
-                              style={{ backgroundColor: color }}
-                            />
-                          ))}
+                          <div title={`Matte Bg: ${t.swatch[0]}`} className="w-1/5 h-full" style={{ backgroundColor: t.swatch[0] }} />
+                          <div title={`Solid Card: ${t.swatch[1]}`} className="w-1/5 h-full" style={{ backgroundColor: t.swatch[1] }} />
+                          <div
+                            title={`Radiant Gradient: ${t.swatch[2]} -> ${t.swatch[3]}`}
+                            className="flex-1 h-full"
+                            style={{ background: `linear-gradient(135deg, ${t.swatch[2]}, ${t.swatch[3]})` }}
+                          />
+                          <div title={`Highlight: ${t.swatch[4]}`} className="w-1/6 h-full" style={{ backgroundColor: t.swatch[4] }} />
                         </div>
                       </div>
 

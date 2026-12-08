@@ -453,12 +453,15 @@ export default function Home() {
 
       {/* ── Hero Banner (High-Performance Cinematic Hero) ── */}
       <section
-        className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/[0.07] text-center bg-gradient-to-b from-[#12182c] via-[#0b0e1b] to-[#070913] shadow-2xl"
+        className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/[0.07] text-center bg-gradient-to-b from-darkCard/90 via-darkBg to-darkBg shadow-2xl"
       >
-        {/* Subtle vignette lighting */}
+        {/* Subtle vignette lighting synced to active theme */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,rgba(56,189,248,0.12),transparent_70%)]"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: 'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(var(--accent-cyan), 0.14), transparent 70%)'
+          }}
         />
 
         {/* Noise grain overlay */}
@@ -671,7 +674,7 @@ export default function Home() {
             return (
               <div className="space-y-6 sm:space-y-8 animate-fade-in">
                 {/* ── Live Broadcast Timetable Header Panel ── */}
-                <div className="relative rounded-2xl sm:rounded-3xl border border-white/10 bg-gradient-to-br from-[#0d142a]/90 via-[#0a0f22]/95 to-[#13102b]/90 p-4 sm:p-6 shadow-2xl overflow-hidden">
+                <div className="relative rounded-2xl sm:rounded-3xl border border-white/10 bg-gradient-to-br from-darkCard/95 via-darkBg/95 to-darkSurf/90 p-4 sm:p-6 shadow-2xl overflow-hidden">
                   <div className="absolute -top-20 -right-16 w-56 h-56 rounded-full bg-accentCyan/10 blur-3xl pointer-events-none" />
                   <div className="absolute -bottom-20 -left-16 w-56 h-56 rounded-full bg-accentPurple/10 blur-3xl pointer-events-none" />
 

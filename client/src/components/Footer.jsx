@@ -7,7 +7,7 @@ export default function Footer() {
 
   return (
     <footer
-      className={`relative z-10 bg-[#0a0e1e]/90 backdrop-blur-xl px-3.5 sm:px-6 md:px-8 mt-auto transition-all duration-300 ${
+      className={`relative z-10 bg-darkCard/85 backdrop-blur-xl px-3.5 sm:px-6 md:px-8 mt-auto transition-all duration-300 ${
         currentTrack
           ? 'pt-8 pb-40 md:pb-24'
           : 'pt-8 pb-20 md:pb-8 md:pt-8'

@@ -143,8 +143,8 @@ export default function Navbar() {
       <nav
         className={`sticky top-0 z-50 transition-all duration-300 border-b ${
           scrolled
-            ? 'bg-[#060916]/90 backdrop-blur-2xl border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.55)]'
-            : 'bg-[#060916]/55 hover:bg-[#080d20]/85 backdrop-blur-xl border-white/[0.06] hover:border-white/10'
+            ? 'bg-darkBg/90 backdrop-blur-2xl border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.55)]'
+            : 'bg-darkBg/65 hover:bg-darkCard/85 backdrop-blur-xl border-white/[0.06] hover:border-white/10'
         }`}
       >
         <div className="max-w-7xl mx-auto px-2.5 xs:px-3.5 sm:px-5 md:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2.5">

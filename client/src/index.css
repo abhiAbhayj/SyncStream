@@ -6,8 +6,8 @@
 @tailwind utilities;
 
 /* ─────────────────────────────────────────────
-   THEME 1 (Default): Cinema Slate (Apple TV+ Minimalist)
-   Background: #0B0F17 | Cards: #151B26 | Primary Accent: #38BDF8 | Text: #F8FAFC | Highlight: #F59E0B
+   THEME 1 (Default): Cinema Slate (Matte Graphite & Radiant Glacier-Indigo)
+   Background: #0B0E14 | Cards: #141923 | Radiant Gradient: #0EA5E9 -> #6366F1 | Highlight: #F59E0B
 ───────────────────────────────────────────── */
 :root,
 .theme-cinema-slate,
@@ -15,93 +15,93 @@
 .theme-cryo-vault,
 .theme-golden-sunfire,
 .theme-cyber-foundry {
-  --dark-bg:     11 15 23;
-  --dark-card:   21 27 38;
-  --dark-surf:   30 38 52;
-  --dark-border: 34 43 58;
+  --dark-bg:     11 14 20;
+  --dark-card:   20 25 35;
+  --dark-surf:   29 36 51;
+  --dark-border: 38 48 68;
 
-  --accent-cyan:   56 189 248;
-  --accent-purple: 248 250 252;
+  --accent-cyan:   14 165 233;
+  --accent-purple: 99 102 241;
   --accent-pink:   245 158 11;
   --accent-gold:   245 158 11;
   --accent-green:  16 185 129;
 
-  --glow-1: rgba(56, 189, 248, 0.12);
-  --glow-2: rgba(56, 189, 248, 0.08);
-  --glow-3: rgba(248, 250, 252, 0.05);
+  --glow-1: rgba(14, 165, 233, 0.10);
+  --glow-2: rgba(99, 102, 241, 0.08);
+  --glow-3: rgba(14, 165, 233, 0.03);
 }
 
 /* ─────────────────────────────────────────────
-   THEME 2: Midnight Velvet (Netflix Luxe)
-   Background: #09090B | Cards: #18181B | Primary Accent: #EF4444 | Text: #FAFAFA | Highlight: #FBBF24
+   THEME 2: Midnight Velvet (Matte Onyx & Crimson-Ruby Velvet)
+   Background: #0B090C | Cards: #171217 | Radiant Gradient: #E11D48 -> #BE185D | Highlight: #F59E0B
 ───────────────────────────────────────────── */
 .theme-midnight-velvet,
 .theme-magma-thermal,
 .theme-solar-flare {
-  --dark-bg:     9 9 11;
-  --dark-card:   24 24 27;
-  --dark-surf:   39 39 42;
-  --dark-border: 45 45 50;
+  --dark-bg:     11 9 12;
+  --dark-card:   23 18 23;
+  --dark-surf:   35 26 34;
+  --dark-border: 50 36 47;
 
-  --accent-cyan:   239 68 68;
-  --accent-purple: 250 250 250;
-  --accent-pink:   251 191 36;
-  --accent-gold:   251 191 36;
-  --accent-green:  239 68 68;
+  --accent-cyan:   225 29 72;
+  --accent-purple: 190 24 93;
+  --accent-pink:   245 158 11;
+  --accent-gold:   245 158 11;
+  --accent-green:  16 185 129;
 
-  --glow-1: rgba(239, 68, 68, 0.12);
-  --glow-2: rgba(239, 68, 68, 0.08);
-  --glow-3: rgba(250, 250, 250, 0.05);
+  --glow-1: rgba(225, 29, 72, 0.11);
+  --glow-2: rgba(190, 24, 93, 0.08);
+  --glow-3: rgba(245, 158, 11, 0.03);
 }
 
 /* ─────────────────────────────────────────────
-   THEME 3: Nordic Monolith (Linear / Vercel Ultra-Clean)
-   Background: #000000 | Cards: #111111 | Primary Accent: #06B6D4 | Text: #EDEDED | Highlight: #10B981
+   THEME 3: Nordic Monolith (Matte Carbon & Ocean Teal-Steel)
+   Background: #08090B | Cards: #121418 | Radiant Gradient: #0D9488 -> #0284C7 | Highlight: #14B8A6
 ───────────────────────────────────────────── */
 .theme-nordic-monolith,
 .theme-obsidian-void {
-  --dark-bg:     0 0 0;
-  --dark-card:   17 17 17;
-  --dark-surf:   28 28 28;
-  --dark-border: 38 38 38;
+  --dark-bg:     8 9 11;
+  --dark-card:   18 20 24;
+  --dark-surf:   27 30 36;
+  --dark-border: 39 43 51;
 
-  --accent-cyan:   6 182 212;
-  --accent-purple: 237 237 237;
-  --accent-pink:   16 185 129;
-  --accent-gold:   16 185 129;
+  --accent-cyan:   13 148 136;
+  --accent-purple: 2 132 199;
+  --accent-pink:   20 184 166;
+  --accent-gold:   234 179 8;
   --accent-green:  16 185 129;
 
-  --glow-1: rgba(6, 182, 212, 0.12);
-  --glow-2: rgba(6, 182, 212, 0.08);
-  --glow-3: rgba(237, 237, 237, 0.05);
+  --glow-1: rgba(13, 148, 136, 0.11);
+  --glow-2: rgba(2, 132, 199, 0.08);
+  --glow-3: rgba(20, 184, 166, 0.03);
 }
 
 /* ─────────────────────────────────────────────
-   THEME 4: Emerald Noir (Spotify Premium / Dark Pine)
-   Background: #080E0D | Cards: #121C1A | Primary Accent: #10B981 | Text: #F1F5F9 | Highlight: #FACC15
+   THEME 4: Emerald Noir (Matte Pine Slate & Jade-Moss)
+   Background: #070D0B | Cards: #0F1A16 | Radiant Gradient: #10B981 -> #0F766E | Highlight: #FACC15
 ───────────────────────────────────────────── */
 .theme-emerald-noir,
 .theme-emerald-biogrid,
 .theme-plasma-web {
-  --dark-bg:     8 14 13;
-  --dark-card:   18 28 26;
-  --dark-surf:   26 40 37;
-  --dark-border: 32 48 44;
+  --dark-bg:     7 13 11;
+  --dark-card:   15 26 22;
+  --dark-surf:   22 38 33;
+  --dark-border: 33 54 46;
 
   --accent-cyan:   16 185 129;
-  --accent-purple: 167 243 208;
+  --accent-purple: 15 118 110;
   --accent-pink:   250 204 21;
   --accent-gold:   250 204 21;
   --accent-green:  16 185 129;
 
-  --glow-1: rgba(16, 185, 129, 0.12);
-  --glow-2: rgba(16, 185, 129, 0.08);
-  --glow-3: rgba(241, 245, 249, 0.05);
+  --glow-1: rgba(16, 185, 129, 0.11);
+  --glow-2: rgba(15, 118, 110, 0.08);
+  --glow-3: rgba(250, 204, 21, 0.03);
 }
 
 /* ─────────────────────────────────────────────
-   THEME 5: Royal Amethyst (Disney+ & Twitch Studio)
-   Background: #0A0A16 | Cards: #131428 | Primary Accent: #8B5CF6 | Text: #FFFFFF | Highlight: #F43F5E
+   THEME 5: Royal Amethyst (Matte Midnight Plum & Iris-Orchid)
+   Background: #0B0914 | Cards: #151226 | Radiant Gradient: #7C3AED -> #C026D3 | Highlight: #FB7185
 ───────────────────────────────────────────── */
 .theme-royal-amethyst,
 .theme-cobalt-quantum,
@@ -113,41 +113,41 @@
 .theme-bioluminescent-trench,
 .theme-windy-sakura,
 .theme-yokohama-night {
-  --dark-bg:     10 10 22;
-  --dark-card:   19 20 40;
-  --dark-surf:   30 32 60;
-  --dark-border: 38 40 72;
+  --dark-bg:     11 9 20;
+  --dark-card:   21 18 38;
+  --dark-surf:   31 26 54;
+  --dark-border: 45 38 77;
 
-  --accent-cyan:   139 92 246;
-  --accent-purple: 255 255 255;
-  --accent-pink:   244 63 94;
-  --accent-gold:   244 63 94;
-  --accent-green:  139 92 246;
+  --accent-cyan:   124 58 237;
+  --accent-purple: 192 38 211;
+  --accent-pink:   251 113 133;
+  --accent-gold:   245 158 11;
+  --accent-green:  16 185 129;
 
-  --glow-1: rgba(139, 92, 246, 0.12);
-  --glow-2: rgba(139, 92, 246, 0.08);
-  --glow-3: rgba(255, 255, 255, 0.05);
+  --glow-1: rgba(124, 58, 237, 0.12);
+  --glow-2: rgba(192, 38, 211, 0.08);
+  --glow-3: rgba(251, 113, 133, 0.03);
 }
 
 /* ─────────────────────────────────────────────
-   THEME 6: Amber Solstice (Smoked Espresso & Molten Amber Oil)
-   Background: #0C0A09 | Cards: #1C1917 | Primary Accent: #F97316 | Text: #FAF8F5 | Highlight: #FBBF24
+   THEME 6: Amber Solstice (Matte Smoked Espresso & Terracotta-Copper)
+   Background: #0D0A08 | Cards: #1A1411 | Radiant Gradient: #D97706 -> #C2410C | Highlight: #FBBF24
 ───────────────────────────────────────────── */
 .theme-amber-solstice {
-  --dark-bg:     12 10 9;
-  --dark-card:   28 25 23;
-  --dark-surf:   41 37 36;
-  --dark-border: 52 46 44;
+  --dark-bg:     13 10 8;
+  --dark-card:   26 20 17;
+  --dark-surf:   38 30 25;
+  --dark-border: 56 44 37;
 
-  --accent-cyan:   249 115 22;
-  --accent-purple: 250 248 245;
+  --accent-cyan:   217 119 6;
+  --accent-purple: 194 65 12;
   --accent-pink:   251 191 36;
   --accent-gold:   251 191 36;
-  --accent-green:  217 119 6;
+  --accent-green:  16 185 129;
 
-  --glow-1: rgba(249, 115, 22, 0.12);
-  --glow-2: rgba(249, 115, 22, 0.08);
-  --glow-3: rgba(250, 248, 245, 0.05);
+  --glow-1: rgba(217, 119, 6, 0.11);
+  --glow-2: rgba(194, 65, 12, 0.08);
+  --glow-3: rgba(251, 191, 36, 0.03);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════
@@ -195,7 +195,7 @@
   }
 
   ::selection {
-    background: rgba(149, 100, 255, 0.35);
+    background: rgba(var(--accent-cyan), 0.35);
     color: #fff;
   }
 }

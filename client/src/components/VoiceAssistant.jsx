@@ -792,8 +792,14 @@ export default function VoiceAssistant() {
     // ════════════════════════════════════════════════════════════════════════
     // 9. THEME INTENTS
     // ════════════════════════════════════════════════════════════════════════
-    if (command.includes('theme') || command.includes('cryo') || command.includes('glacial') || command.includes('ice') || command.includes('frost') || command.includes('magma') || command.includes('thermal') || command.includes('lava') || command.includes('emerald') || command.includes('matrix') || command.includes('biogrid') || command.includes('cobalt') || command.includes('quantum') || command.includes('golden') || command.includes('sunfire') || command.includes('amber') || command.includes('obsidian') || command.includes('void') || command.includes('cyberpunk') || command.includes('synthwave') || command.includes('neon') || command.includes('mystic') || command.includes('amethyst') || command.includes('portal')) {
+    if (command.includes('theme') || command.includes('cinema') || command.includes('slate') || command.includes('midnight') || command.includes('velvet') || command.includes('crimson') || command.includes('nordic') || command.includes('monolith') || command.includes('teal') || command.includes('emerald') || command.includes('noir') || command.includes('royal') || command.includes('amethyst') || command.includes('amber') || command.includes('solstice') || command.includes('cryo') || command.includes('obsidian')) {
       const ALL_THEMES = [
+        'theme-cinema-slate',
+        'theme-midnight-velvet',
+        'theme-nordic-monolith',
+        'theme-emerald-noir',
+        'theme-royal-amethyst',
+        'theme-amber-solstice',
         'theme-cryo-glacial',
         'theme-magma-thermal',
         'theme-emerald-biogrid',
@@ -813,28 +819,23 @@ export default function VoiceAssistant() {
         'theme-windy-sakura',
         'theme-yokohama-night'
       ];
-      let newTheme = 'cryo-glacial';
-      if (command.includes('cryo') || command.includes('glacial') || command.includes('ice') || command.includes('frost') || command.includes('shatter')) newTheme = 'cryo-glacial';
-      else if (command.includes('magma') || command.includes('thermal') || command.includes('lava') || command.includes('heat') || command.includes('volcanic')) newTheme = 'magma-thermal';
-      else if (command.includes('emerald') || command.includes('matrix') || command.includes('biogrid') || command.includes('green')) newTheme = 'emerald-biogrid';
-      else if (command.includes('cobalt') || command.includes('quantum') || command.includes('spacetime') || command.includes('ripple') || command.includes('blue')) newTheme = 'cobalt-quantum';
-      else if (command.includes('golden') || command.includes('sunfire') || command.includes('monolith') || command.includes('amber') || command.includes('gold')) newTheme = 'golden-sunfire';
-      else if (command.includes('obsidian') || command.includes('void') || command.includes('shadow') || command.includes('black')) newTheme = 'obsidian-void';
-      else if (command.includes('cyberpunk') || command.includes('synthwave') || command.includes('neon') || command.includes('magenta')) newTheme = 'cyberpunk-synthwave';
-      else if (command.includes('mystic') || command.includes('amethyst') || command.includes('portal') || command.includes('purple')) newTheme = 'mystic-amethyst';
+      let newTheme = 'cinema-slate';
+      if (command.includes('midnight') || command.includes('velvet') || command.includes('crimson') || command.includes('red') || command.includes('magma')) newTheme = 'midnight-velvet';
+      else if (command.includes('nordic') || command.includes('monolith') || command.includes('teal') || command.includes('obsidian')) newTheme = 'nordic-monolith';
+      else if (command.includes('emerald') || command.includes('noir') || command.includes('green') || command.includes('jade')) newTheme = 'emerald-noir';
+      else if (command.includes('royal') || command.includes('amethyst') || command.includes('purple') || command.includes('violet')) newTheme = 'royal-amethyst';
+      else if (command.includes('amber') || command.includes('solstice') || command.includes('copper') || command.includes('orange') || command.includes('gold')) newTheme = 'amber-solstice';
 
       ALL_THEMES.forEach(cls => document.body.classList.remove(cls));
       document.body.classList.add(`theme-${newTheme}`);
       localStorage.setItem('syncstream_theme', newTheme);
       const labels = {
-        'cryo-glacial': 'Cryo-Prismatic Glacial Shatter',
-        'magma-thermal': 'Magma Thermal Convection Waves',
-        'emerald-biogrid': 'Emerald Matrix Biogrid',
-        'cobalt-quantum': 'Cobalt Quantum Wave',
-        'golden-sunfire': 'Golden Sunfire Monolith',
-        'obsidian-void': 'Obsidian Shadow Void',
-        'cyberpunk-synthwave': 'Cyberpunk Synthwave Neon',
-        'mystic-amethyst': 'Mystic Amethyst Portal'
+        'cinema-slate': 'Cinema Slate',
+        'midnight-velvet': 'Midnight Velvet',
+        'nordic-monolith': 'Nordic Monolith',
+        'emerald-noir': 'Emerald Noir',
+        'royal-amethyst': 'Royal Amethyst',
+        'amber-solstice': 'Amber Solstice'
       };
       setStatusText(`Theme: ${labels[newTheme] || newTheme}`);
       return;

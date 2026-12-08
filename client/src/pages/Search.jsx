@@ -711,7 +711,7 @@ export default function Search() {
       </div>
 
       {/* Search and Filters Console (with integrated category tabs) */}
-      <form onSubmit={handleSearchSubmit} className="relative z-30 max-w-4xl mx-auto space-y-3 sm:space-y-3.5 bg-[#0b1022]/85 backdrop-blur-xl border border-white/10 p-3 sm:p-5 rounded-2xl shadow-2xl">
+      <form onSubmit={handleSearchSubmit} className="relative z-30 max-w-4xl mx-auto space-y-3 sm:space-y-3.5 bg-darkCard/85 backdrop-blur-xl border border-white/10 p-3 sm:p-5 rounded-2xl shadow-2xl">
         
         {/* Category Selector Tabs (Movies, TV Shows, Anime, Manga, Music) */}
         <div className="space-y-2 border-b border-white/[0.08] pb-3">
