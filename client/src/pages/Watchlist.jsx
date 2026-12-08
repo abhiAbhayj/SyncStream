@@ -248,7 +248,7 @@ export default function Watchlist() {
       </div>
 
       {/* ── Category Filter Tabs ── */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full scrollbar-none">
+      <div className="flex flex-wrap items-center gap-2 max-w-full">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -361,36 +361,35 @@ export default function Watchlist() {
               );
             }
 
-            // Render Section with Prominent Name Tag & Grid
+            // Clean Classic Streaming Category Section
+            const sectionLabel = sec.emptyTitle.replace('No Saved ', '');
             return (
               <section
                 key={sec.id}
-                className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#0b0f24]/90 border border-white/10 p-3 xs:p-4 sm:p-6 shadow-2xl backdrop-blur-md transition-all duration-300 hover:border-white/20"
+                className="relative overflow-hidden rounded-2xl bg-white/[0.02] border border-white/[0.08] p-3.5 xs:p-4 sm:p-6 shadow-xl backdrop-blur-md transition-all duration-300 hover:border-white/15"
               >
-                {/* Ambient glow matching category color in background */}
+                {/* Subtle ambient glow matching category color */}
                 <div className={`absolute -top-12 -right-12 w-64 h-48 ${sec.glowBg} blur-3xl pointer-events-none rounded-full`} />
 
-                {/* Section Header with Bold Distinct NAME TAG */}
-                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 sm:pb-4 mb-4 sm:mb-5 border-b border-white/10">
-                  <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-                    {/* Glowing Name Tag Pill */}
-                    <div className={`inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r ${sec.tagBg} border ${sec.tagBorder} ${sec.tagText} ${sec.tagShadow}`}>
-                      <Icon className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
-                      <span className="font-josefin font-extrabold text-xs sm:text-sm tracking-wider uppercase">
-                        {sec.title}
-                      </span>
+                {/* Clean Section Header */}
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 sm:pb-4 mb-4 sm:mb-5 border-b border-white/[0.08]">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <div className="section-title">
+                      <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${sec.tagText}`} />
+                      <h2 className="text-base sm:text-lg font-extrabold text-white font-outfit tracking-tight">
+                        {sectionLabel}
+                      </h2>
                     </div>
 
-                    {/* Count Pill */}
-                    <span className={`px-2.5 py-1 rounded-lg ${sec.badgeBg} text-[11px] sm:text-xs font-bold`}>
-                      {sec.items.length} {sec.items.length === 1 ? sec.itemUnit : sec.itemUnitPlural} Saved
+                    <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-300 text-[11px] font-medium">
+                      {sec.items.length} {sec.items.length === 1 ? sec.itemUnit : sec.itemUnitPlural}
                     </span>
                   </div>
 
                   {/* Explore Link */}
                   <Link
                     to={sec.exploreLink}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-white transition group self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-white transition group self-start sm:self-auto"
                   >
                     <span>{sec.exploreLabel}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
@@ -411,17 +410,17 @@ export default function Watchlist() {
 
           {/* Other Media Section (if any uncategorized items exist) */}
           {activeTab === 'all' && others.length > 0 && (
-            <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-[#0b0f24]/90 border border-white/10 p-4 sm:p-6 shadow-2xl backdrop-blur-md">
-              <div className="relative z-10 flex items-center justify-between gap-3 pb-3 sm:pb-4 mb-4 sm:mb-5 border-b border-white/10">
-                <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-                  <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gray-500/20 border border-gray-400/40 text-gray-200">
-                    <Layers className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
-                    <span className="font-josefin font-extrabold text-xs sm:text-sm tracking-wider uppercase">
-                      OTHER MEDIA
-                    </span>
+            <section className="relative overflow-hidden rounded-2xl bg-white/[0.02] border border-white/[0.08] p-4 sm:p-6 shadow-xl backdrop-blur-md">
+              <div className="relative z-10 flex items-center justify-between gap-3 pb-3 sm:pb-4 mb-4 sm:mb-5 border-b border-white/[0.08]">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <div className="section-title">
+                    <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-gray-300" />
+                    <h2 className="text-base sm:text-lg font-extrabold text-white font-outfit tracking-tight">
+                      Other Media
+                    </h2>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-gray-500/15 border border-gray-500/30 text-gray-300 text-[11px] sm:text-xs font-bold">
-                    {others.length} Titles Saved
+                  <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-300 text-[11px] font-medium">
+                    {others.length} Titles
                   </span>
                 </div>
               </div>

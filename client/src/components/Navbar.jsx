@@ -157,11 +157,11 @@ export default function Navbar() {
                   if (window.history.state && window.history.state.idx > 0) navigate(-1);
                   else navigate('/');
                 }}
-                className="p-1.5 sm:p-2 rounded-xl border border-accentCyan/50 bg-[#0d1428] text-accentCyan hover:bg-accentCyan hover:text-black shadow-[0_0_10px_rgba(var(--accent-cyan),0.25)] transition-all duration-200 active:scale-95 cursor-pointer group flex items-center justify-center shrink-0"
+                className="p-1.5 sm:p-2 rounded-xl border border-white/10 bg-white/[0.05] text-gray-300 hover:bg-white/[0.12] hover:text-white hover:border-white/25 transition-all duration-200 active:scale-95 cursor-pointer group flex items-center justify-center shrink-0"
                 title="Go Back"
                 aria-label="Go Back"
               >
-                <ArrowLeft className="w-4 h-4 text-accentCyan group-hover:text-black transition-colors" strokeWidth={2.5} />
+                <ArrowLeft className="w-4 h-4 text-gray-300 group-hover:text-white transition-colors" strokeWidth={2.2} />
               </button>
             )}
 
@@ -300,12 +300,12 @@ export default function Navbar() {
             {/* Join Party (Sweep-Shimmer CTA) */}
             <button
               onClick={() => setShowJoinModal(true)}
-              className="btn-shimmer flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all duration-200
-                         border-accentPurple/45 text-purple-200 bg-accentPurple/[0.14]
-                         hover:bg-accentPurple/[0.26] hover:border-accentPurple/80 hover:text-white active:scale-95 shrink-0 cursor-pointer"
+              className="btn-shimmer flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold border transition-all duration-200
+                         border-white/15 text-gray-200 bg-white/[0.06]
+                         hover:bg-white/[0.12] hover:border-white/25 hover:text-white active:scale-95 shrink-0 cursor-pointer"
               title="Join Watch Party by Code"
             >
-              <Users className="w-3.5 h-3.5 text-purple-400 fill-purple-400 shrink-0" />
+              <Users className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span className="hidden lg:inline">Join </span><span>Party</span>
             </button>
 
@@ -349,7 +349,7 @@ export default function Navbar() {
                     <div className="fixed inset-0 z-40" onClick={() => setDropdownOpen(false)} />
 
                     {/* Solid High-Contrast User Menu */}
-                    <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2 z-50 animate-scale-in shadow-[0_20px_50px_rgba(0,0,0,0.95)] border-2 border-accentCyan bg-[#0c1224]">
+                    <div className="absolute right-0 top-full mt-2 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2 z-50 animate-scale-in shadow-[0_20px_50px_rgba(0,0,0,0.9)] border border-white/15 bg-[#0c1224]/95 backdrop-blur-xl">
                       {/* User Info Header Card */}
                       <div className="flex items-center gap-3 p-3 rounded-xl bg-[#121a33] border border-slate-700 mb-2">
                         <img

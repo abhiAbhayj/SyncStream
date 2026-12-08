@@ -669,28 +669,28 @@ export default function Search() {
     <div className="max-w-7xl mx-auto py-3.5 sm:py-6 px-3 sm:px-5 md:px-6 lg:px-8 space-y-5 sm:space-y-6 min-h-[75vh]">
       
       {/* ── Title, Live Status & Live Refresh Icon ── */}
-      <div className="flex items-center justify-between gap-2.5 pb-2.5 border-b border-white/10">
+      <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-white/10">
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-lg sm:text-xl md:text-2xl font-extrabold tracking-tight text-white font-outfit">
-              Federated Discovery Engine
+              Explore &amp; Search
             </h1>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 border border-emerald-400/80 text-emerald-300 font-mono">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
               Live
             </span>
-            {searched && (
+            {searched && results.length > 0 && (
               <span
                 key={`${type}-${genre}-${animeFormat}-${language}-${country}-${year}-${results.length}`}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-[#0f162d] border border-accentCyan/45 text-white font-mono tabular-nums animate-badge-pulse"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-white/[0.06] border border-white/10 text-gray-200 tabular-nums animate-badge-pulse"
               >
-                <span className="text-accentCyan animate-digit-roll">{results.length}</span>
+                <span className="text-accentCyan font-bold animate-digit-roll">{results.length}</span>
                 <span className="text-gray-300">Matches</span>
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-300 hidden sm:block">
-            Explore global &amp; regional catalogs across movies, TV series, anime, manga, and music.
+          <p className="text-xs text-gray-400 hidden sm:block">
+            Browse and filter across movies, TV series, anime, manga, and music.
           </p>
         </div>
 
@@ -702,28 +702,28 @@ export default function Search() {
             executeSearch(query, type, genre, language, country, 1, sort, musicCategory, year, true, animeFormat);
           }}
           disabled={loading}
-          className="p-2 rounded-xl border border-accentCyan/70 bg-[#0d1428] text-accentCyan hover:bg-accentCyan hover:text-black shadow-[0_0_12px_rgba(var(--accent-cyan),0.3)] transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
+          className="p-2 rounded-xl border border-white/10 bg-white/[0.05] text-gray-300 hover:text-white hover:bg-white/[0.1] hover:border-white/25 transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
           title="Live Refresh"
           aria-label="Live Refresh"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={2.5} />
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={2.2} />
         </button>
       </div>
 
       {/* Search and Filters Console (with integrated category tabs) */}
-      <form onSubmit={handleSearchSubmit} className="relative z-30 max-w-4xl mx-auto space-y-3 sm:space-y-3.5 bg-[#0b1022]/95 border border-accentCyan/35 p-3 sm:p-5 rounded-2xl shadow-2xl">
+      <form onSubmit={handleSearchSubmit} className="relative z-30 max-w-4xl mx-auto space-y-3 sm:space-y-3.5 bg-[#0b1022]/85 backdrop-blur-xl border border-white/10 p-3 sm:p-5 rounded-2xl shadow-2xl">
         
         {/* Category Selector Tabs (Movies, TV Shows, Anime, Manga, Music) */}
-        <div className="space-y-1.5 border-b border-white/10 pb-2.5">
+        <div className="space-y-2 border-b border-white/[0.08] pb-3">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-accentCyan">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
               Category
             </span>
-            <span className="text-[10px] text-gray-400 font-semibold hidden sm:inline">
-              Searching: <strong className="text-white capitalize">{type}</strong>
+            <span className="text-[11px] text-gray-400 font-medium hidden sm:inline">
+              Browsing: <strong className="text-white capitalize">{type}</strong>
             </span>
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5">
             {filterTabs.map((tab) => {
               const Icon = tab.icon;
               const isSelected = type === tab.key;
@@ -732,10 +732,10 @@ export default function Search() {
                   key={tab.key}
                   type="button"
                   onClick={() => handleTypeChange(tab.key)}
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all duration-150 active:scale-95 shrink-0 border cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-150 active:scale-95 border cursor-pointer ${
                     isSelected
-                      ? 'bg-accentCyan text-black border-accentCyan shadow-[0_0_14px_rgba(var(--accent-cyan),0.45)]'
-                      : 'text-white border-white/15 bg-[#121933] hover:border-accentCyan/70 hover:bg-[#192347]'
+                      ? 'bg-accentCyan text-black border-accentCyan shadow-md'
+                      : 'text-gray-300 border-white/10 bg-white/[0.04] hover:text-white hover:border-white/20 hover:bg-white/[0.08]'
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-black stroke-[2.5]' : tab.color || ''}`} />
@@ -800,7 +800,7 @@ export default function Search() {
 
         {/* Music Category Selector Pills (Only when Music is active) */}
         {type === 'music' && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none pt-1">
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
             {[
               { id: 'all', label: 'All Music', icon: Music, color: 'text-cyan-400 fill-cyan-400/40' },
               { id: 'artist', label: 'Artists', icon: Mic2, color: 'text-purple-400 fill-purple-400/40' },
@@ -820,10 +820,10 @@ export default function Search() {
                     setPage(1);
                     executeSearch(query, type, genre, language, country, 1, sort, cat.id);
                   }}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition active:scale-95 border-2 cursor-pointer shadow-sm ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition active:scale-95 border cursor-pointer ${
                     isCatSelected
-                      ? 'bg-accentCyan text-black border-accentCyan shadow-[0_0_12px_rgba(var(--accent-cyan),0.5)]'
-                      : 'bg-darkSurf/80 border-white/20 text-slate-200 hover:text-white hover:border-accentCyan'
+                      ? 'bg-accentCyan text-black border-accentCyan shadow-md'
+                      : 'bg-white/[0.04] border-white/10 text-gray-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
                   }`}
                 >
                   {CatIcon && <CatIcon className={`w-3.5 h-3.5 shrink-0 ${isCatSelected ? 'text-black stroke-[2.5]' : cat.color || ''}`} />}
@@ -836,8 +836,8 @@ export default function Search() {
 
         {/* Feed Selector Clips (Trending, Ongoing Anime, Latest, Upcoming, Top Rated) */}
         {type !== 'music' && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-            <span className="text-accentCyan font-black uppercase tracking-wider shrink-0 mr-0.5 text-[10px]">Feed:</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-gray-400 font-bold uppercase tracking-wider shrink-0 mr-0.5 text-[10px]">Feed:</span>
             {[
               { key: 'trending', label: 'Trending Hits', icon: Flame, color: 'text-orange-500 fill-orange-500' },
               { key: 'ongoing', label: type === 'anime' ? 'Ongoing Anime' : type === 'tv' ? 'Ongoing TV' : type === 'manga' ? 'Ongoing Manga' : 'In Theaters', icon: Zap, color: 'text-yellow-400 fill-yellow-400' },
@@ -852,10 +852,10 @@ export default function Search() {
                   key={s.key}
                   type="button"
                   onClick={() => handleSortChange(s.key)}
-                  className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition active:scale-95 border cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition active:scale-95 border cursor-pointer ${
                     isSortSelected
-                      ? 'bg-accentCyan text-black border-accentCyan shadow-[0_0_10px_rgba(var(--accent-cyan),0.4)]'
-                      : 'bg-[#121933] border-white/15 text-slate-200 hover:text-white hover:border-accentCyan/70'
+                      ? 'bg-accentCyan text-black border-accentCyan font-bold shadow-sm'
+                      : 'bg-white/[0.04] border-white/10 text-gray-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
                   }`}
                 >
                   {SortIcon && <SortIcon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${isSortSelected ? 'text-black stroke-[2.5]' : s.color || ''}`} />}

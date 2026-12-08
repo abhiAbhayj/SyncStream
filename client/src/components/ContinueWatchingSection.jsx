@@ -330,10 +330,10 @@ export default function ContinueWatchingSection() {
             <button
               type="button"
               onClick={() => setShowClearMenu(!showClearMenu)}
-              className={`inline-flex items-center gap-1.5 px-2.5 xs:px-3 py-1.5 rounded-xl border-2 text-[11px] xs:text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 xs:px-3 py-1.5 rounded-xl border text-[11px] xs:text-xs font-semibold transition shadow-sm active:scale-95 cursor-pointer ${
                 showClearMenu
-                  ? 'bg-[#121c38] border-accentCyan text-white'
-                  : 'bg-[#0d1428] border-slate-600 hover:bg-[#121c38] hover:border-accentCyan text-white'
+                  ? 'bg-white/[0.12] border-white/25 text-white'
+                  : 'bg-white/[0.05] border-white/12 hover:bg-white/[0.1] hover:border-white/25 text-gray-200 hover:text-white'
               }`}
               aria-label="Manage or Clear Continue Watching"
             >
@@ -344,7 +344,7 @@ export default function ContinueWatchingSection() {
 
             {/* 100% Solid High-Contrast Dropdown Card */}
             {showClearMenu && (
-              <div className="absolute right-0 top-full mt-2 w-56 xs:w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-[#0c1224] border-2 border-accentCyan shadow-[0_20px_50px_rgba(0,0,0,0.95)] overflow-hidden py-1.5 z-50 animate-fade-in">
+              <div className="absolute right-0 top-full mt-2 w-56 xs:w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-[#0c1224]/95 backdrop-blur-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden py-1.5 z-50 animate-fade-in">
                 <div className="px-3 py-1.5 border-b border-slate-700 bg-[#090e1d] text-[10px] font-mono text-slate-300 uppercase tracking-wider font-bold">
                   Removal Options
                 </div>
@@ -460,7 +460,7 @@ export default function ContinueWatchingSection() {
       </div>
 
       {/* ── Category Filter Pills (All, Movies, TV, Anime, Manga) ── */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none touch-pan-x px-0.5">
+      <div className="flex flex-wrap items-center gap-1.5 px-0.5">
         {[
           { id: 'all', label: 'All', count: items.length, icon: Layers },
           { id: 'movie', label: 'Movies', count: movieCount, icon: Film },

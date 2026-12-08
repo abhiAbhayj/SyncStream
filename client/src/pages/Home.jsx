@@ -453,7 +453,7 @@ export default function Home() {
 
       {/* ── Hero Banner (High-Performance Cinematic Hero) ── */}
       <section
-        className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/10 text-center bg-gradient-to-b from-[#12182c] via-[#0b0e1b] to-[#070913] shadow-2xl"
+        className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/[0.07] text-center bg-gradient-to-b from-[#12182c] via-[#0b0e1b] to-[#070913] shadow-2xl"
       >
         {/* Subtle vignette lighting */}
         <div
@@ -465,14 +465,14 @@ export default function Home() {
         <div className="noise-overlay rounded-2xl sm:rounded-3xl pointer-events-none opacity-[0.015]" />
 
         {/* Content */}
-        <div className="relative z-10 py-8 px-4 sm:py-16 sm:px-8 md:py-20 md:px-16 space-y-4 sm:space-y-6">
+        <div className="relative z-10 py-8 px-4 sm:py-14 sm:px-8 md:py-16 md:px-14 space-y-4 sm:space-y-5">
           {/* Pill badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/[0.05] border border-white/[0.1] rounded-full text-[11px] font-semibold text-gray-300 backdrop-blur-md tracking-wider">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/[0.05] border border-white/[0.08] rounded-full text-[11px] font-medium text-gray-300 backdrop-blur-md tracking-wide">
             <Sparkles className="w-3.5 h-3.5 text-accentCyan" />
-            <span>THE ULTIMATE STREAMING HUB</span>
+            <span>Stream &amp; Watch Together</span>
           </div>
 
-          <h1 className="text-[28px] xs:text-3xl sm:text-6xl md:text-7xl lg:text-8xl font-josefin font-bold tracking-wide xs:tracking-wider leading-tight sm:leading-none uppercase">
+          <h1 className="text-[28px] xs:text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-josefin font-bold tracking-wide leading-tight sm:leading-[1.06] uppercase">
             Discover, Stream &amp;
             <br />
             <span className="text-gradient">Watch Together</span>
@@ -522,21 +522,21 @@ export default function Home() {
       {/* ── Continue Watching & Reading Rail ── */}
       <ContinueWatchingSection />
 
-      {/* ── Discovery Feed Live Header Row ── */}
-      <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-white/10 flex-wrap sm:flex-nowrap">
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          <span className="text-sm sm:text-base font-black text-white uppercase tracking-wider font-josefin">
+      {/* ── Discovery Feed Header Row ── */}
+      <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-white/[0.08] flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-sm sm:text-base font-extrabold text-white tracking-tight font-outfit">
             Discovery Feed
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] xs:text-xs font-bold shrink-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] xs:text-[11px] font-semibold shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span>Live Catalog</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto sm:ml-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 ml-auto sm:ml-0">
           {lastUpdated && (
-            <span className="text-[11px] font-black text-slate-300 hidden sm:inline-block px-2.5 py-1.5 rounded-xl bg-darkCard/80 border border-white/15">
+            <span className="text-[11px] font-medium text-gray-400 hidden sm:inline-block px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08]">
               Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
@@ -546,21 +546,21 @@ export default function Home() {
             disabled={loading}
             title="Live Refresh"
             aria-label="Live Refresh"
-            className="p-2 sm:p-2.5 rounded-xl border-2 border-accentCyan bg-[#0f1428] text-accentCyan hover:bg-accentCyan hover:text-black shadow-[0_0_15px_rgba(var(--accent-cyan),0.5)] transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
+            className="p-2 rounded-xl border border-white/10 bg-white/[0.05] text-gray-300 hover:text-white hover:bg-white/[0.1] hover:border-white/25 transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
           >
-            <RefreshCw className={`w-4 h-4 sm:w-5 sm:h-5 ${loading ? 'animate-spin' : ''}`} strokeWidth={2.5} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={2.2} />
           </button>
         </div>
       </div>
 
       {/* ── Category Tabs (Responsive 2x2 Grid on Mobile, Inline Row on Desktop) ── */}
       <div className="w-full pb-1">
-        <div className="relative grid grid-cols-2 md:inline-flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-darkCard/70 border border-white/10 backdrop-blur-xl shadow-lg w-full md:w-auto">
-          {/* Gliding Active Neon Pill */}
+        <div className="relative grid grid-cols-2 md:inline-flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] backdrop-blur-xl shadow-lg w-full md:w-auto">
+          {/* Gliding Active Pill */}
           {tabPillStyle.ready && (
             <div
               aria-hidden="true"
-              className="absolute rounded-xl bg-gradient-to-r from-accentCyan/25 via-accentPurple/20 to-accentCyan/25 border border-accentCyan/80 shadow-[0_0_16px_rgba(var(--accent-cyan),0.35)] pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+              className="absolute rounded-xl bg-white/[0.12] border border-white/20 shadow-[0_4px_18px_rgba(0,0,0,0.35)] pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
               style={{
                 top: `${tabPillStyle.top ?? 6}px`,
                 left: `${tabPillStyle.left}px`,
@@ -678,11 +678,11 @@ export default function Home() {
                   <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/70 text-emerald-300 text-[10px] font-mono font-black uppercase tracking-wider shadow-[0_0_12px_rgba(16,185,129,0.3)]">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-semibold uppercase tracking-wider">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                           Live Broadcast
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-200 text-[11px] font-mono font-bold">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-gray-200 text-[11px] font-medium">
                           <Clock className="w-3 h-3 text-accentCyan" />
                           <span>{liveDateStr} • {liveClockStr}</span>
                         </span>
@@ -698,10 +698,10 @@ export default function Home() {
                     {/* Section Filter Pills */}
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {[
-                        { id: 'all', label: 'All Live', count: selectedAnimeList.length + selectedTvList.length + liveMangaList.length, activeCls: 'bg-accentCyan text-black border-accentCyan shadow-[0_0_14px_rgba(var(--accent-cyan),0.45)]' },
-                        { id: 'anime', label: 'Anime', count: selectedAnimeList.length, activeCls: 'bg-purple-500 text-white border-purple-400 shadow-[0_0_14px_rgba(168,85,247,0.45)]' },
-                        { id: 'tv', label: 'TV Series', count: selectedTvList.length, activeCls: 'bg-sky-400 text-black border-sky-300 shadow-[0_0_14px_rgba(56,189,248,0.45)]' },
-                        { id: 'manga', label: 'Manga', count: liveMangaList.length, activeCls: 'bg-pink-500 text-white border-pink-400 shadow-[0_0_14px_rgba(236,72,153,0.45)]' }
+                        { id: 'all', label: 'All Live', count: selectedAnimeList.length + selectedTvList.length + liveMangaList.length, activeCls: 'bg-accentCyan text-black border-accentCyan shadow-md' },
+                        { id: 'anime', label: 'Anime', count: selectedAnimeList.length, activeCls: 'bg-purple-500 text-white border-purple-400 shadow-md' },
+                        { id: 'tv', label: 'TV Series', count: selectedTvList.length, activeCls: 'bg-sky-400 text-black border-sky-300 shadow-md' },
+                        { id: 'manga', label: 'Manga', count: liveMangaList.length, activeCls: 'bg-pink-500 text-white border-pink-400 shadow-md' }
                       ].map((f) => {
                         const active = scheduleFilter === f.id;
                         return (
@@ -709,10 +709,10 @@ export default function Home() {
                             key={f.id}
                             type="button"
                             onClick={() => setScheduleFilter(f.id)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition active:scale-95 cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 cursor-pointer ${
                               active
                                 ? f.activeCls
-                                : 'bg-white/[0.04] border-white/15 text-gray-300 hover:text-white hover:border-white/35'
+                                : 'bg-white/[0.04] border-white/10 text-gray-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
                             }`}
                           >
                             <span>{f.label}</span>
@@ -737,10 +737,10 @@ export default function Home() {
                           onClick={() => setSelectedDay(day.key)}
                           className={`group relative flex flex-col items-center justify-center py-2.5 sm:py-3.5 px-1 rounded-xl sm:rounded-2xl border transition-all duration-200 cursor-pointer active:scale-95 ${
                             isSelected
-                              ? 'bg-gradient-to-br from-accentCyan via-sky-400 to-accentPurple text-black border-accentCyan shadow-[0_0_22px_rgba(var(--accent-cyan),0.4)] -translate-y-0.5'
+                              ? 'bg-white text-black border-white shadow-[0_10px_28px_rgba(255,255,255,0.2)] -translate-y-0.5'
                               : day.isToday
-                              ? 'bg-accentCyan/10 border-accentCyan/45 text-white hover:bg-accentCyan/20'
-                              : 'bg-white/[0.03] border-white/10 text-gray-300 hover:text-white hover:bg-white/[0.08] hover:border-white/25'
+                              ? 'bg-accentCyan/10 border-accentCyan/35 text-white hover:bg-accentCyan/20'
+                              : 'bg-white/[0.03] border-white/[0.08] text-gray-300 hover:text-white hover:bg-white/[0.08] hover:border-white/20'
                           }`}
                         >
                           {day.isToday && (

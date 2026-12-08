@@ -1078,16 +1078,21 @@ export default function MediaDetail() {
             {/* Genres */}
             {detail.genres && detail.genres.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                {detail.genres.map((g, idx) => (
-                  <button
-                    key={g.id || `${g.name}-${idx}`}
-                    type="button"
-                    onClick={() => navigate(`/search?type=${type}&genre=${g.id || encodeURIComponent(g.name)}`)}
-                    className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-semibold bg-white/5 hover:bg-accentCyan/20 text-gray-300 hover:text-accentCyan border border-white/10 hover:border-accentCyan/40 transition-all cursor-pointer backdrop-blur-md active:scale-95 shadow-sm"
-                  >
-                    {g.name}
-                  </button>
-                ))}
+                {detail.genres.map((g, idx) => {
+                  const gLabel = typeof g === 'string' ? g : (g?.name || '');
+                  if (!gLabel) return null;
+                  const gKey = typeof g === 'string' ? g : (g?.id || gLabel);
+                  return (
+                    <button
+                      key={`${gKey}-${idx}`}
+                      type="button"
+                      onClick={() => navigate(`/search?type=${type}&genre=${encodeURIComponent(gKey)}`)}
+                      className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-medium bg-white/[0.06] hover:bg-white/[0.12] text-gray-300 hover:text-white border border-white/10 hover:border-white/25 transition-all cursor-pointer backdrop-blur-md active:scale-95 shadow-sm"
+                    >
+                      {gLabel}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1109,7 +1114,7 @@ export default function MediaDetail() {
         <div ref={playerSectionRef} id="syncstream-player-section" className="space-y-4 text-left scroll-mt-24">
           {/* Resume Playback Notice Banner */}
           {showResumeBanner && resumeTime > 15 && (
-            <div className="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-gradient-to-r from-accentCyan/15 via-[#0c1224] to-accentPurple/15 border border-accentCyan/40 backdrop-blur-md shadow-lg animate-fade-in">
+            <div className="flex items-center justify-between gap-3 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-white/[0.04] border border-white/15 backdrop-blur-md shadow-lg animate-fade-in">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-accentCyan animate-ping shrink-0" />
                 <p className="text-xs sm:text-sm font-semibold text-gray-200 truncate">
@@ -1144,13 +1149,13 @@ export default function MediaDetail() {
           )}
 
           {/* Playback Mode tabs */}
-          <div className="flex items-center justify-between border-b border-darkBorder pb-3 flex-wrap gap-2 sm:gap-4">
-            <div className="flex items-center gap-1.5 sm:gap-2 border border-darkBorder p-1 rounded-xl bg-black/20 font-semibold overflow-x-auto max-w-full scrollbar-none">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3 flex-wrap gap-2 sm:gap-4">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 border border-white/10 p-1 rounded-xl bg-white/[0.03] font-semibold max-w-full">
               {detail.youtube_trailer && (
                 <button
                   onClick={() => setPlaybackMode('trailer')}
-                  className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0 ${
-                    playbackMode === 'trailer' ? 'bg-accentCyan/10 text-accentCyan font-extrabold' : 'text-gray-400 hover:text-white'
+                  className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                    playbackMode === 'trailer' ? 'bg-white/[0.12] text-white font-extrabold' : 'text-gray-400 hover:text-white'
                   }`}
                 >
                   YouTube Trailer
@@ -1158,24 +1163,25 @@ export default function MediaDetail() {
               )}
               <button
                 onClick={() => setPlaybackMode('solo-embed')}
-                className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0 ${
-                  playbackMode === 'solo-embed' ? 'bg-accentCyan/10 text-accentCyan font-extrabold' : 'text-gray-400 hover:text-white'
+                className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                  playbackMode === 'solo-embed' ? 'bg-white/[0.12] text-white font-extrabold' : 'text-gray-400 hover:text-white'
                 }`}
               >
                 Standard Embed
               </button>
               <button
                 onClick={() => setPlaybackMode('solo-html5')}
-                className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap shrink-0 ${
-                  playbackMode === 'solo-html5' ? 'bg-accentCyan/10 text-accentCyan font-extrabold' : 'text-gray-400 hover:text-white'
+                className={`text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap ${
+                  playbackMode === 'solo-html5' ? 'bg-white/[0.12] text-white font-extrabold' : 'text-gray-400 hover:text-white'
                 }`}
               >
                 Custom Video/Embed
               </button>
             </div>
             
-            <span className="text-[10px] text-accentCyan bg-accentCyan/10 border border-accentCyan/20 px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider shrink-0">
-              Solo Stream: Active
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-400 font-medium shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>Solo Stream</span>
             </span>
           </div>
 
@@ -1709,7 +1715,7 @@ export default function MediaDetail() {
             /* Renders grid of chapters */
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 max-h-[420px] overflow-y-auto pr-2">
               {chapters.length === 0 ? (
-                <div className="col-span-full py-8 text-center text-gray-300 border-2 border-dashed border-white/20 rounded-2xl bg-darkCard/80">
+                <div className="col-span-full py-8 text-center text-gray-300 border border-dashed border-white/15 rounded-2xl bg-darkCard/60">
                   No English chapters found for this manga.
                 </div>
               ) : (
@@ -1720,7 +1726,7 @@ export default function MediaDetail() {
                       setActiveChapterId(ch.id);
                       setActiveChapterTitle(`Chapter ${ch.chapter}: ${ch.title}`);
                     }}
-                    className="bg-[#12182f] border-2 border-accentCyan/50 hover:border-accentCyan hover:bg-accentCyan/20 text-left p-3 sm:p-4 rounded-xl flex items-center justify-between group shadow-lg transition active:scale-95 cursor-pointer"
+                    className="bg-white/[0.04] border border-white/12 hover:border-accentCyan/50 hover:bg-white/[0.08] text-left p-3 sm:p-4 rounded-xl flex items-center justify-between group shadow-md transition active:scale-95 cursor-pointer"
                   >
                     <div className="space-y-1 min-w-0 flex-1 pr-2">
                       <p className="text-xs font-black text-accentCyan">Chapter {ch.chapter}</p>

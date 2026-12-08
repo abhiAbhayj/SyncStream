@@ -234,7 +234,7 @@ export default function Catalog() {
           </button>
           <span
             key={items.length}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] border border-accentCyan/35 text-xs font-bold text-gray-200 tabular-nums animate-badge-pulse"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/12 text-xs font-semibold text-gray-200 tabular-nums animate-badge-pulse"
           >
             <span className="animate-digit-roll text-accentCyan font-extrabold">{items.length}</span>
             <span>entries</span>

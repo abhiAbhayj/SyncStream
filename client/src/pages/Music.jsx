@@ -627,7 +627,7 @@ export default function Music() {
           refresh: forceRefresh ? 'true' : undefined
         }
       });
-      const trackList = res.data.songs || [];
+      const trackList = Array.isArray(res.data?.songs) ? res.data.songs : (Array.isArray(res.data) ? res.data : []);
       if (pageNum === 1) {
         setSongs(trackList);
         if (trackList.length > 0) {
@@ -658,7 +658,8 @@ export default function Music() {
       const res = await axios.get('/api/music/charts', {
         params: { refresh: forceRefresh ? 'true' : undefined }
       });
-      setCharts(res.data || []);
+      const chartsList = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.charts) ? res.data.charts : []);
+      setCharts(chartsList);
     } catch (err) {
       console.error('Error fetching charts:', err);
     } finally {
@@ -702,7 +703,7 @@ export default function Music() {
           limit: 30
         }
       });
-      const trackList = res.data.songs || [];
+      const trackList = Array.isArray(res.data?.songs) ? res.data.songs : (Array.isArray(res.data) ? res.data : []);
       if (pageNum === 1) {
         setSongs(trackList);
       } else {
@@ -790,10 +791,10 @@ export default function Music() {
       let fetchedSongs = [];
       if (token && typeof playlist.id === 'number') {
         const res = await axios.get(`/api/music/playlists/${playlist.id}/songs`);
-        fetchedSongs = res.data.songs || [];
+        fetchedSongs = Array.isArray(res.data?.songs) ? res.data.songs : (Array.isArray(res.data) ? res.data : []);
       } else {
         // Guest fallback or cached
-        fetchedSongs = playlist.songs || [];
+        fetchedSongs = Array.isArray(playlist.songs) ? playlist.songs : [];
       }
 
       // Restore custom user manual drag-and-drop order if saved
@@ -1055,12 +1056,12 @@ export default function Music() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-5 pb-3 border-b border-white/15">
         <div className="space-y-1 flex-1 min-w-0">
           <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-accentCyan/25 to-accentPurple/25 border border-accentCyan/50 text-white text-[10px] font-black uppercase tracking-wider font-mono">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/12 text-gray-200 text-[10px] font-semibold">
               <Radio className="w-3 h-3 animate-pulse text-accentCyan shrink-0" />
               <span className="sm:hidden">320kbps Studio Audio</span>
               <span className="hidden sm:inline">YouTube Music &bull; Studio 320kbps</span>
             </div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/80 text-emerald-300 font-mono text-[10px] font-black shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-semibold shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
               Live Hits
             </span>
@@ -1068,11 +1069,11 @@ export default function Music() {
               type="button"
               onClick={handleRefreshAll}
               disabled={isRefreshing || loading}
-              className="p-1.5 rounded-xl border border-accentCyan/70 bg-[#0d1428] text-accentCyan hover:bg-accentCyan hover:text-black transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
+              className="p-1.5 rounded-xl border border-white/10 bg-white/[0.05] text-gray-300 hover:bg-white/[0.12] hover:text-white hover:border-white/25 transition active:scale-95 disabled:opacity-40 cursor-pointer shrink-0"
               title="Live Refresh Hits & Charts"
               aria-label="Live Refresh"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} strokeWidth={2.5} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} strokeWidth={2.2} />
             </button>
           </div>
           <h1 className="text-lg xs:text-xl sm:text-2xl md:text-3xl font-black text-white font-outfit tracking-tight">
@@ -1084,22 +1085,22 @@ export default function Music() {
         </div>
 
         {/* Global Search Bar */}
-        <div className="flex flex-col gap-1.5 lg:max-w-md w-full">
+        <div className="flex flex-col gap-2 lg:max-w-md w-full">
           <form onSubmit={handleSearch} className="neon-beam-wrapper w-full shadow-lg">
-            <div className="neon-beam-inner relative flex items-center w-full">
-              <Search className="w-4 h-4 text-accentCyan absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+            <div className="neon-beam-inner flex items-center w-full gap-1.5 pl-3 pr-1.5">
+              <Search className="w-4 h-4 text-accentCyan shrink-0 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchInputChange(e.target.value)}
                 placeholder="Search Artist, Movie, Anime, or Song..."
-                className="w-full bg-transparent pl-9 pr-[5.25rem] sm:pr-24 py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:outline-none placeholder:text-slate-400 font-semibold"
+                className="flex-1 min-w-0 bg-transparent py-2 sm:py-2.5 text-xs sm:text-sm text-white focus:outline-none placeholder:text-slate-400 font-medium"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={handleClearSearch}
-                  className="absolute right-[4.35rem] sm:right-[4.75rem] top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-200 hover:text-white hover:bg-white/20 transition z-10"
+                  className="p-1 rounded-full text-slate-200 hover:text-white hover:bg-white/20 transition shrink-0"
                   title="Clear search"
                 >
                   <X className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1107,7 +1108,7 @@ export default function Music() {
               )}
               <button
                 type="submit"
-                className="btn-shimmer absolute right-1.5 top-1/2 -translate-y-1/2 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-lg bg-gradient-to-r from-accentCyan via-[#38bdf8] to-accentPurple text-black text-[11px] sm:text-xs font-black transition active:scale-95 z-10 cursor-pointer"
+                className="btn-shimmer shrink-0 px-3 sm:px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-accentCyan via-[#38bdf8] to-accentPurple text-black text-[11px] sm:text-xs font-extrabold transition active:scale-95 cursor-pointer"
               >
                 Search
               </button>
@@ -1115,14 +1116,14 @@ export default function Music() {
           </form>
 
           {/* Quick Search Suggestions */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[10px] text-slate-200 py-0.5">
-            <span className="font-extrabold text-slate-400 shrink-0">Popular:</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300 py-0.5">
+            <span className="font-bold text-gray-400 shrink-0">Popular:</span>
             {(SUGGESTIONS_BY_CATEGORY[searchCategory] || SUGGESTIONS_BY_CATEGORY.all).map((tag) => (
               <button
                 key={tag}
                 type="button"
                 onClick={() => handleSuggestionClick(tag)}
-                className="px-2 py-0.5 rounded-full bg-[#141d38] hover:bg-accentCyan hover:text-black border border-white/15 hover:border-accentCyan whitespace-nowrap transition active:scale-95 text-[10px] font-bold text-slate-200 cursor-pointer"
+                className="px-2.5 py-0.5 rounded-full bg-white/[0.05] hover:bg-accentCyan hover:text-black border border-white/10 hover:border-accentCyan whitespace-nowrap transition active:scale-95 text-[10px] font-semibold text-gray-200 cursor-pointer"
               >
                 {tag}
               </button>
@@ -1132,7 +1133,7 @@ export default function Music() {
       </div>
 
       {/* ── Main Navigation Switcher (Discover, Liked Songs, My Playlists) ── */}
-      <div className="flex items-center gap-1.5 sm:gap-2 border-b border-white/15 pb-2.5 overflow-x-auto scrollbar-none">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 border-b border-white/10 pb-2.5">
         <button
           type="button"
           onClick={() => { setActiveTab('discover'); setSelectedPlaylistDetails(null); }}
@@ -1210,7 +1211,7 @@ export default function Music() {
 
           {/* Language Selector */}
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
+            <div className="flex flex-wrap items-center gap-1.5">
               {LANGUAGES.map((lang) => {
                 const isSelected = selectedLang === lang.id;
                 const IconComponent = lang.icon;
@@ -1225,10 +1226,10 @@ export default function Music() {
                       setHasMore(true);
                       fetchTrending(lang.id, 1, true);
                     }}
-                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all duration-200 border active:scale-95 shrink-0 cursor-pointer ${
+                    className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all duration-200 border active:scale-95 shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-accentCyan/25 border-accentCyan text-white shadow-[0_0_12px_rgba(99,210,255,0.35)]'
-                        : 'bg-[#121933] border-white/15 text-slate-200 hover:text-white hover:border-accentCyan/60 hover:bg-[#1a2548]'
+                        ? 'bg-accentCyan/20 border-accentCyan/70 text-white shadow-[0_0_12px_rgba(99,210,255,0.28)]'
+                        : 'bg-white/[0.04] border-white/10 text-gray-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
                     }`}
                   >
                     {IconComponent && <IconComponent className={`w-3.5 h-3.5 shrink-0 ${lang.color || 'text-accentCyan'}`} />}
@@ -1343,6 +1344,8 @@ export default function Music() {
                   <span>
                     {searchQuery
                       ? `Results for "${searchQuery}" (${SEARCH_CATEGORIES.find(c => c.id === searchCategory)?.label || 'All'})`
+                      : selectedLang === 'all'
+                      ? 'Trending Hits'
                       : `${LANGUAGES.find(l => l.id === selectedLang)?.label || 'Trending'} Hits`}
                   </span>
                 </h3>
@@ -1402,7 +1405,7 @@ export default function Music() {
                 ))}
               </div>
             ) : songs.length === 0 ? (
-              <div className="text-center py-16 glass-panel rounded-3xl border-2 border-white/25 p-6 space-y-2 bg-[#18203c]/95 shadow-xl">
+              <div className="text-center py-16 glass-panel rounded-2xl border border-white/10 p-6 space-y-2 bg-white/[0.03] shadow-xl">
                 <Music2 className="w-10 h-10 text-slate-400 mx-auto" />
                 <h4 className="text-base font-black text-white">No tracks found</h4>
                 <p className="text-xs text-slate-300 font-medium">Try searching with a broader name, artist, or movie title.</p>
@@ -1678,7 +1681,7 @@ export default function Music() {
                     <button
                       onClick={handleLoadMore}
                       disabled={loadingMore}
-                      className="flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-accentCyan/30 to-accentPurple/30 hover:from-accentCyan/45 hover:to-accentPurple/45 border-2 border-accentCyan text-white font-black text-xs sm:text-sm shadow-[0_0_25px_rgba(99,210,255,0.35)] hover:shadow-[0_0_30px_rgba(99,210,255,0.6)] transition active:scale-95 disabled:opacity-50"
+                      className="btn-shimmer flex items-center gap-2 px-6 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 hover:border-accentCyan/50 text-white font-bold text-xs sm:text-sm shadow-lg transition active:scale-95 disabled:opacity-50"
                     >
                       {loadingMore ? (
                         <>
@@ -1752,7 +1755,7 @@ export default function Music() {
                     type="button"
                     onClick={() => fetchCharts(true)}
                     disabled={chartsLoading || isRefreshing}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-accentCyan/30 to-accentPurple/30 hover:from-accentCyan/45 hover:to-accentPurple/45 text-white border-2 border-accentCyan/70 text-xs font-black transition active:scale-95 shrink-0 shadow-[0_0_15px_rgba(99,210,255,0.3)]"
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/15 hover:border-accentCyan/45 text-xs font-semibold transition active:scale-95 shrink-0"
                     title="Force refresh live charts"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 text-accentCyan ${chartsLoading || isRefreshing ? 'animate-spin' : ''}`} />
@@ -1790,7 +1793,7 @@ export default function Music() {
                             </span>
                             <button
                               onClick={() => { if (chart.songs.length > 0) playQueue(chart.songs, 0); }}
-                              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accentCyan/25 hover:bg-accentCyan/40 text-accentCyan border-2 border-accentCyan/60 text-xs font-black transition active:scale-95 shadow-md"
+                              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accentCyan/15 hover:bg-accentCyan/25 text-accentCyan border border-accentCyan/35 text-xs font-bold transition active:scale-95 shadow-sm"
                             >
                               <Play className="w-3 h-3 fill-current" />
                               <span>Play All</span>
@@ -1808,13 +1811,13 @@ export default function Music() {
                               return (
                                 <div
                                   key={`${s.id}-${idx}`}
-                                  className={`group relative flex flex-col gap-2 shrink-0 w-36 sm:w-44 p-2 sm:p-2.5 rounded-2xl border-2 transition-all duration-300 shadow-lg overflow-hidden ${
-                                    isCur ? 'bg-accentCyan/25 border-accentCyan shadow-[0_0_20px_rgba(99,210,255,0.4)]' : 'border-white/20 bg-[#18203c]/95 hover:bg-[#202b52] hover:border-accentCyan/60'
+                                  className={`group relative flex flex-col gap-2 shrink-0 w-36 sm:w-44 p-2 sm:p-2.5 rounded-2xl border transition-all duration-300 shadow-lg overflow-hidden ${
+                                    isCur ? 'bg-accentCyan/15 border-accentCyan/70 shadow-[0_0_20px_rgba(99,210,255,0.3)]' : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-white/25'
                                   }`}
                                 >
                                   <div
                                     onClick={() => handleSongPlayClick(s, chart.songs)}
-                                    className="relative aspect-square rounded-xl overflow-hidden border-2 border-white/20 shadow-md bg-black cursor-pointer"
+                                    className="relative aspect-square rounded-xl overflow-hidden border border-white/10 shadow-md bg-black cursor-pointer"
                                   >
                                     <img
                                       src={s.image || FALLBACK_COVER}
@@ -2039,9 +2042,9 @@ export default function Music() {
          ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'favorites' && (
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-3xl border-2 border-red-500/50 bg-gradient-to-r from-red-950/60 via-[#261633] to-[#18203c] shadow-[0_10px_35px_rgba(239,68,68,0.25)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl border border-white/10 bg-gradient-to-r from-red-950/35 via-[#161229] to-darkCard shadow-xl">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-red-500 to-pink-500 flex items-center justify-center shadow-lg shadow-red-500/40 text-white shrink-0 border-2 border-white/30">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-red-500 to-pink-500 flex items-center justify-center shadow-lg shadow-red-500/30 text-white shrink-0 border border-white/20">
                 <Heart className="w-8 h-8 fill-current" />
               </div>
               <div>
@@ -2067,7 +2070,7 @@ export default function Music() {
                     const shuffled = [...listToShuffle].sort(() => Math.random() - 0.5);
                     playQueue(shuffled, 0);
                   }}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs sm:text-sm font-black border-2 border-white/25 transition active:scale-95 shadow-md"
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/[0.1] hover:bg-white/[0.18] text-white text-xs sm:text-sm font-bold border border-white/15 transition active:scale-95 shadow-md"
                 >
                   <Shuffle className="w-4 h-4 text-red-400" />
                   <span>Shuffle</span>
@@ -2170,7 +2173,7 @@ export default function Music() {
           )}
 
           {favorites.length === 0 ? (
-            <div className="text-center py-20 rounded-3xl border-2 border-white/25 p-8 space-y-3 bg-[#18203c]/95 shadow-2xl">
+            <div className="text-center py-20 rounded-2xl border border-white/10 p-8 space-y-3 bg-white/[0.03] shadow-xl">
               <Heart className="w-12 h-12 text-slate-400 mx-auto stroke-1" />
               <h3 className="text-lg font-black text-white">No liked songs yet</h3>
               <p className="text-xs text-slate-300 max-w-sm mx-auto font-medium flex items-center justify-center gap-1 flex-wrap">
@@ -2187,7 +2190,7 @@ export default function Music() {
               </button>
             </div>
           ) : displayedFavorites.length === 0 ? (
-            <div className="text-center py-16 rounded-3xl border-2 border-white/20 bg-[#18203c]/90 p-8 space-y-3 shadow-xl">
+            <div className="text-center py-16 rounded-2xl border border-white/10 bg-white/[0.03] p-8 space-y-3 shadow-xl">
               <Search className="w-10 h-10 text-slate-400 mx-auto" />
               <h3 className="text-base font-black text-white">No liked songs found</h3>
               <p className="text-xs text-slate-300">No songs in your liked library matched "{favoriteSearch}"</p>
@@ -2219,14 +2222,14 @@ export default function Music() {
                     onDragLeave={() => handleFavDragLeave(idx)}
                     onDrop={(e) => handleFavDrop(idx, e)}
                     onDragEnd={handleFavDragEnd}
-                    className={`group relative rounded-xl sm:rounded-2xl border-2 p-2 sm:p-2.5 transition-all duration-300 flex flex-col gap-2 shadow-xl backdrop-blur-md overflow-hidden select-none ${
+                    className={`group relative rounded-xl sm:rounded-2xl border p-2 sm:p-2.5 transition-all duration-300 flex flex-col gap-2 shadow-lg backdrop-blur-md overflow-hidden select-none ${
                       isDragging
                         ? 'opacity-30 scale-95 border-dashed border-red-400'
                         : isDragOver
-                        ? 'border-red-400 shadow-[0_0_25px_rgba(239,68,68,0.7)] ring-2 ring-red-400 bg-red-500/20 scale-[1.02]'
+                        ? 'border-red-400 shadow-[0_0_25px_rgba(239,68,68,0.5)] ring-1 ring-red-400 bg-red-500/20 scale-[1.02]'
                         : isCurrent
-                        ? 'bg-red-500/25 border-red-500 shadow-[0_0_25px_rgba(239,68,68,0.45)] ring-2 ring-red-500/60'
-                        : 'border-white/20 bg-[#18203c]/95 hover:border-red-500/60 hover:bg-[#221c38] hover:shadow-[0_10px_30px_rgba(239,68,68,0.25)]'
+                        ? 'bg-red-500/20 border-red-500/70 shadow-[0_0_20px_rgba(239,68,68,0.35)] ring-1 ring-red-500/50'
+                        : 'border-white/10 bg-white/[0.04] hover:border-red-500/45 hover:bg-white/[0.08] hover:shadow-[0_10px_28px_rgba(239,68,68,0.2)]'
                     }`}
                   >
                     {/* Drag Handle for Card View (all sort options) */}
@@ -2244,7 +2247,7 @@ export default function Music() {
 
                     <div
                       onClick={() => handleSongPlayClick(song, displayedFavorites)}
-                      className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0 border-2 border-white/20 shadow-md cursor-pointer group-hover:scale-102 transition-transform bg-black"
+                      className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0 border border-white/10 shadow-md cursor-pointer group-hover:scale-102 transition-transform bg-black"
                     >
                       <img
                         src={song.image || FALLBACK_COVER}
@@ -2503,22 +2506,22 @@ export default function Music() {
          ══════════════════════════════════════════════════════════════════════ */}
       {activeTab === 'playlists' && (
         <div className="space-y-6">
-          {/* Header & Create Playlist Button (Solid high-contrast card) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-3xl border-2 border-purple-500/40 bg-gradient-to-r from-purple-950/60 via-[#22193d] to-[#18203c] backdrop-blur-2xl shadow-[0_10px_35px_rgba(168,85,247,0.25)]">
+          {/* Header & Create Playlist Button */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl border border-white/10 bg-gradient-to-r from-purple-950/35 via-[#16142e] to-darkCard backdrop-blur-2xl shadow-xl">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-purple-600/50 text-white shrink-0 border-2 border-white/30">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-purple-600/35 text-white shrink-0 border border-white/20">
                 <ListMusic className="w-7 h-7 sm:w-8 sm:h-8" />
               </div>
               <div>
                 <h2 className="text-xl sm:text-2xl font-black text-white font-outfit">My Custom Playlists</h2>
-                <p className="text-xs sm:text-sm text-slate-200 font-semibold">Create, rename, organize, and stream your personalized music collections.</p>
+                <p className="text-xs sm:text-sm text-gray-300 font-medium">Create, rename, organize, and stream your personalized music collections.</p>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => setShowCreatePlaylistModal(true)}
-              className="btn-shimmer flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-accentCyan to-accentPurple text-black text-xs sm:text-sm font-black shadow-lg shadow-accentPurple/40 hover:opacity-95 transition active:scale-95 shrink-0 border-2 border-white"
+              className="btn-shimmer flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-accentCyan to-accentPurple text-black text-xs sm:text-sm font-extrabold shadow-lg shadow-accentPurple/30 hover:opacity-95 transition active:scale-95 shrink-0 border border-white/25"
             >
               <FolderPlus className="w-4 h-4 text-black stroke-[2.5]" />
               <span>Create New Playlist</span>
@@ -2528,7 +2531,7 @@ export default function Music() {
           {/* If Playlist is Selected, show Playlist Details View */}
           {selectedPlaylistDetails ? (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-white/20">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
                 <button
                   type="button"
                   onClick={() => setSelectedPlaylistDetails(null)}
@@ -2556,7 +2559,7 @@ export default function Music() {
                           const shuffled = [...listToShuffle].sort(() => Math.random() - 0.5);
                           playQueue(shuffled, 0);
                         }}
-                        className="flex items-center gap-1.5 px-3 xs:px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white border-2 border-white/25 text-xs font-black transition active:scale-95 shadow-md"
+                        className="flex items-center gap-1.5 px-3 xs:px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/15 text-xs font-bold transition active:scale-95 shadow-sm"
                         title="Shuffle Playlist"
                       >
                         <Shuffle className="w-3.5 h-3.5 text-accentCyan" />
@@ -2568,7 +2571,7 @@ export default function Music() {
                   <button
                     type="button"
                     onClick={(e) => handleOpenEditPlaylist(selectedPlaylistDetails, e)}
-                    className="flex items-center gap-1.5 px-3 xs:px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white border-2 border-white/25 text-xs font-black transition active:scale-95 shadow-md"
+                    className="flex items-center gap-1.5 px-3 xs:px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/15 text-xs font-bold transition active:scale-95 shadow-sm"
                     title="Edit Playlist Name & Details"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-accentCyan" />
@@ -2578,7 +2581,7 @@ export default function Music() {
                   <button
                     type="button"
                     onClick={(e) => handleDeletePlaylist(selectedPlaylistDetails, e)}
-                    className="p-2 rounded-xl bg-red-500/25 hover:bg-red-500/40 text-red-300 hover:text-white border-2 border-red-500/50 transition active:scale-95 shadow-md"
+                    className="p-2 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 hover:text-white border border-red-500/35 transition active:scale-95 shadow-sm"
                     title="Delete Playlist"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -2587,7 +2590,7 @@ export default function Music() {
               </div>
 
               {/* Playlist Details Banner */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-[#18203c]/95 border-2 border-white/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xl">
+              <div className="p-4 sm:p-5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
                 <div>
                   <h3 className="text-xl sm:text-2xl font-black text-white font-outfit flex items-center gap-2">
                     <span>{selectedPlaylistDetails.name}</span>
@@ -2708,7 +2711,7 @@ export default function Music() {
                   <Loader2 className="w-8 h-8 text-accentCyan animate-spin" />
                 </div>
               ) : playlistSongs.length === 0 ? (
-                <div className="text-center py-16 rounded-3xl border-2 border-white/25 bg-[#18203c]/95 p-6 space-y-2 shadow-2xl">
+                <div className="text-center py-16 rounded-2xl border border-white/10 bg-white/[0.03] p-6 space-y-2 shadow-xl">
                   <Music2 className="w-10 h-10 text-slate-400 mx-auto" />
                   <h4 className="text-base font-black text-white">Playlist is empty</h4>
                   <p className="text-xs text-slate-300 font-medium">Add songs to this playlist by clicking the folder icon on any track!</p>
@@ -2747,14 +2750,14 @@ export default function Music() {
                         onDragLeave={() => handleDragLeave(idx)}
                         onDrop={(e) => handleDrop(idx, e)}
                         onDragEnd={handleDragEnd}
-                        className={`group relative rounded-xl sm:rounded-2xl border-2 p-2 sm:p-2.5 transition-all duration-300 flex flex-col gap-2 bg-[#18203c]/95 shadow-xl overflow-hidden select-none ${
+                        className={`group relative rounded-xl sm:rounded-2xl border p-2 sm:p-2.5 transition-all duration-300 flex flex-col gap-2 bg-white/[0.04] shadow-lg overflow-hidden select-none ${
                           isDragging
                             ? 'opacity-30 scale-95 border-dashed border-accentCyan'
                             : isDragOver
-                            ? 'border-accentCyan shadow-[0_0_25px_rgba(99,210,255,0.7)] ring-2 ring-accentCyan bg-accentCyan/20 scale-[1.02]'
+                            ? 'border-accentCyan shadow-[0_0_20px_rgba(99,210,255,0.5)] ring-1 ring-accentCyan bg-accentCyan/20 scale-[1.02]'
                             : isCurrent
-                            ? 'border-accentPurple shadow-lg shadow-accentPurple/35 ring-2 ring-accentPurple/60'
-                            : 'border-white/20 hover:border-accentPurple/70 hover:bg-[#202b52]'
+                            ? 'border-accentPurple/70 shadow-lg shadow-accentPurple/25 ring-1 ring-accentPurple/50'
+                            : 'border-white/10 hover:border-accentPurple/50 hover:bg-white/[0.08]'
                         }`}
                       >
                         {/* Drag Handle for Card View when in default sort */}
@@ -2772,7 +2775,7 @@ export default function Music() {
 
                         <div
                           onClick={() => handleSongPlayClick(song, displayedPlaylistSongs)}
-                          className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0 border-2 border-white/20 shadow-md cursor-pointer group-hover:scale-102 transition-transform bg-black"
+                          className="relative w-full aspect-square rounded-xl overflow-hidden shrink-0 border border-white/10 shadow-md cursor-pointer group-hover:scale-102 transition-transform bg-black"
                         >
                           <img
                             src={song.image || FALLBACK_COVER}
@@ -3062,7 +3065,7 @@ export default function Music() {
             /* Playlist Cards Grid */
             <div>
               {playlists.length === 0 ? (
-                <div className="text-center py-20 rounded-3xl border-2 border-white/25 bg-[#18203c]/95 p-8 space-y-3 shadow-2xl">
+                <div className="text-center py-20 rounded-2xl border border-white/10 bg-white/[0.03] p-8 space-y-3 shadow-xl">
                   <ListMusic className="w-12 h-12 text-slate-400 mx-auto stroke-1" />
                   <h3 className="text-lg font-black text-white">No playlists yet</h3>
                   <p className="text-xs text-slate-300 max-w-sm mx-auto font-medium">
@@ -3071,7 +3074,7 @@ export default function Music() {
                   <button
                     type="button"
                     onClick={() => setShowCreatePlaylistModal(true)}
-                    className="mt-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-accentCyan to-accentPurple text-black font-black text-xs transition active:scale-95 shadow-lg border border-white"
+                    className="btn-shimmer mt-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-accentCyan to-accentPurple text-black font-extrabold text-xs transition active:scale-95 shadow-lg border border-white/25"
                   >
                     Create Playlist
                   </button>
@@ -3082,7 +3085,7 @@ export default function Music() {
                     <div
                       key={pl.id}
                       onClick={() => handleOpenPlaylistDetails(pl)}
-                      className="playlist-fan-card group rounded-3xl border-2 border-white/25 bg-[#18203c]/95 p-4 transition-all duration-300 hover:border-accentPurple/80 hover:bg-[#202b52] shadow-xl hover:shadow-[0_10px_30px_rgba(168,85,247,0.35)] cursor-pointer space-y-3 flex flex-col justify-between"
+                      className="playlist-fan-card group rounded-2xl border border-white/10 bg-white/[0.04] p-4 transition-all duration-300 hover:border-accentPurple/50 hover:bg-white/[0.08] shadow-xl hover:shadow-[0_10px_28px_rgba(168,85,247,0.25)] cursor-pointer space-y-3 flex flex-col justify-between"
                     >
                       <div className="flex items-center gap-3.5 pl-1 pt-0.5">
                         {/* Stacked Cover Sleeve Fan */}
@@ -3095,7 +3098,7 @@ export default function Music() {
                             aria-hidden="true"
                             className="fan-sleeve-right absolute inset-0 rounded-2xl bg-gradient-to-br from-accentCyan/55 to-blue-500/45 border border-accentCyan/60 shadow-md"
                           />
-                          <div className="relative z-10 w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-tr from-purple-700/80 to-cyan-600/80 flex items-center justify-center border-2 border-white/30 shadow-lg">
+                          <div className="relative z-10 w-14 h-14 rounded-2xl overflow-hidden bg-gradient-to-tr from-purple-700/80 to-cyan-600/80 flex items-center justify-center border border-white/20 shadow-lg">
                             {pl.cover_image ? (
                               <img src={pl.cover_image} alt={pl.name} className="w-full h-full object-cover" />
                             ) : (
@@ -3104,18 +3107,18 @@ export default function Music() {
                           </div>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h4 className="font-black text-sm sm:text-base text-white truncate group-hover:text-accentCyan transition-colors">
+                          <h4 className="font-bold text-sm sm:text-base text-white truncate group-hover:text-accentCyan transition-colors">
                             {pl.name}
                           </h4>
-                          <p className="text-xs text-slate-200 font-bold">{pl.track_count || 0} Tracks</p>
+                          <p className="text-xs text-gray-300 font-medium">{pl.track_count || 0} Tracks</p>
                         </div>
                       </div>
 
                       {pl.description && (
-                        <p className="text-[11px] text-slate-300 truncate font-semibold">{pl.description}</p>
+                        <p className="text-[11px] text-gray-400 truncate font-medium">{pl.description}</p>
                       )}
 
-                      <div className="flex items-center justify-between pt-2 border-t-2 border-white/20">
+                      <div className="flex items-center justify-between pt-2 border-t border-white/10">
                         <button
                           type="button"
                           onClick={(e) => {

@@ -60,14 +60,14 @@ export default function FilterDropdown({
 
   return (
     <div ref={containerRef} className={`relative ${open ? 'z-50' : 'z-10'} ${className}`}>
-      {/* Solid High-Contrast Trigger Button */}
+      {/* Clean Subtle Trigger Button */}
       <div
-        className={`flex items-center justify-between gap-2 w-full rounded-xl border-2 transition-colors duration-150 ${
+        className={`flex items-center justify-between gap-2 w-full rounded-xl border transition-colors duration-150 ${
           open
-            ? 'bg-[#121c38] border-accentCyan shadow-lg'
+            ? 'bg-white/[0.09] border-accentCyan/70 shadow-lg'
             : isActive
-            ? 'bg-[#111b36] border-accentCyan'
-            : 'bg-[#0d1428] border-slate-600 hover:border-accentCyan hover:bg-[#121c38]'
+            ? 'bg-accentCyan/10 border-accentCyan/50'
+            : 'bg-white/[0.04] border-white/12 hover:border-white/25 hover:bg-white/[0.08]'
         }`}
       >
         <button
@@ -121,11 +121,11 @@ export default function FilterDropdown({
         )}
       </div>
 
-      {/* 100% Solid Opaque High-Contrast Dropdown Menu (Zero Glass Bleed-Through) */}
+      {/* Clean High-Contrast Dropdown Menu */}
       {open && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 sm:right-auto sm:min-w-[240px] mt-2 rounded-xl bg-[#0c1224] border-2 border-accentCyan shadow-[0_20px_50px_rgba(0,0,0,0.95)] overflow-hidden z-50"
+          className="absolute left-0 right-0 sm:right-auto sm:min-w-[240px] mt-2 rounded-xl bg-[#0c1224]/95 backdrop-blur-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.92)] overflow-hidden z-50"
         >
           {/* Solid Built-in Search Input for Long Lists */}
           {showSearch && (
