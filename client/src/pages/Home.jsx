@@ -341,6 +341,17 @@ export default function Home() {
   const isFetchingRef = React.useRef(false);
   const STALE_AFTER = 5 * 60 * 1000; // 5 min — matches live backend cache TTL
 
+  const applyLiveFeedSlice = React.useCallback((target, feedKey, sliceData) => {
+    if (!sliceData || (!(sliceData.trending?.length > 0) && !(sliceData.ongoing?.length > 0))) {
+      return target;
+    }
+    const base = { ...(target || {}) };
+    for (const bucket of ['trending', 'ongoing', 'latest', 'schedule', 'upcoming']) {
+      base[bucket] = { ...(base[bucket] || {}), [feedKey]: sliceData[bucket] };
+    }
+    return base;
+  }, []);
+
   // Stable fetch function via ref — never goes stale, no dep issues
   const doFetch = async (force = false) => {
     if (isFetchingRef.current) return; // prevent concurrent fetches
@@ -352,39 +363,72 @@ export default function Home() {
         setLoading(true);
       }
       const url = force ? '/api/media/trending?refresh=1' : '/api/media/trending';
-      // Fetch backend dashboard AND direct browser live AniList anime + manga in parallel
-      // (Bypasses Render shared-IP AniList 429 rate-limits so anime & manga feeds are 100% live & distinct!)
-      const [res, liveAnime, liveManga] = await Promise.all([
-        axios.get(url),
-        fetchClientLiveAnimeDashboard(force).catch(() => null),
-        fetchClientLiveMangaDashboard(force).catch(() => null)
-      ]);
-      const merged = { ...(res.data || {}) };
-      if (liveAnime && (liveAnime.trending?.length > 0 || liveAnime.ongoing?.length > 0)) {
-        merged.trending = { ...(merged.trending || {}), anime: liveAnime.trending };
-        merged.ongoing = { ...(merged.ongoing || {}), anime: liveAnime.ongoing };
-        merged.latest = { ...(merged.latest || {}), anime: liveAnime.latest };
-        merged.schedule = { ...(merged.schedule || {}), anime: liveAnime.schedule };
-        merged.upcoming = { ...(merged.upcoming || {}), anime: liveAnime.upcoming };
+
+      // Stream direct browser feeds immediately without waiting for sleeping backend cold-starts
+      let liveAnimeData = null;
+      let liveMangaData = null;
+
+      const animePromise = fetchClientLiveAnimeDashboard(force)
+        .then((data) => {
+          liveAnimeData = data;
+          if (data && (data.trending?.length > 0 || data.ongoing?.length > 0)) {
+            setMedia((prev) => applyLiveFeedSlice(prev, 'anime', data));
+            setError(null);
+            setLoading(false);
+          }
+          return data;
+        })
+        .catch(() => null);
+
+      const mangaPromise = fetchClientLiveMangaDashboard(force)
+        .then((data) => {
+          liveMangaData = data;
+          if (data && (data.trending?.length > 0 || data.ongoing?.length > 0)) {
+            setMedia((prev) => applyLiveFeedSlice(prev, 'manga', data));
+            setError(null);
+            setLoading(false);
+          }
+          return data;
+        })
+        .catch(() => null);
+
+      const backendPromise = axios
+        .get(url, { timeout: 25000 })
+        .then((res) => {
+          let merged = { ...(res.data || {}) };
+          if (liveAnimeData) merged = applyLiveFeedSlice(merged, 'anime', liveAnimeData);
+          if (liveMangaData) merged = applyLiveFeedSlice(merged, 'manga', liveMangaData);
+          setMedia(merged);
+          setError(null);
+          setLastUpdated(merged._fetchedAt ? new Date(merged._fetchedAt) : new Date());
+          lastFetchRef.current = Date.now();
+          try {
+            localStorage.setItem('syncstream_cached_home_catalog_v3', JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
+
+      const [backendResult] = await Promise.allSettled([backendPromise, animePromise, mangaPromise]);
+      if (backendResult.status === 'rejected') {
+        throw backendResult.reason;
       }
-      if (liveManga && (liveManga.trending?.length > 0 || liveManga.ongoing?.length > 0)) {
-        merged.trending = { ...(merged.trending || {}), manga: liveManga.trending };
-        merged.ongoing = { ...(merged.ongoing || {}), manga: liveManga.ongoing };
-        merged.latest = { ...(merged.latest || {}), manga: liveManga.latest };
-        merged.schedule = { ...(merged.schedule || {}), manga: liveManga.schedule };
-        merged.upcoming = { ...(merged.upcoming || {}), manga: liveManga.upcoming };
-      }
-      setMedia(merged);
+
+      // Finalize cache with all live feeds if anime/manga settled after backend response
+      let finalMerged = { ...(backendResult.value || {}) };
+      if (liveAnimeData) finalMerged = applyLiveFeedSlice(finalMerged, 'anime', liveAnimeData);
+      if (liveMangaData) finalMerged = applyLiveFeedSlice(finalMerged, 'manga', liveMangaData);
+      setMedia(finalMerged);
       try {
-        localStorage.setItem('syncstream_cached_home_catalog_v3', JSON.stringify(merged));
+        localStorage.setItem('syncstream_cached_home_catalog_v3', JSON.stringify(finalMerged));
       } catch {}
-      setLastUpdated(merged._fetchedAt ? new Date(merged._fetchedAt) : new Date());
-      lastFetchRef.current = Date.now();
     } catch (err) {
       console.error('Failed to load home catalog:', err);
-      if (!media) {
-        setError('Could not connect to external media APIs. Retrying shortly...');
-      }
+      setMedia((prev) => {
+        if (!prev) {
+          setError('Could not connect to external media APIs. Retrying shortly...');
+        }
+        return prev;
+      });
     } finally {
       setLoading(false);
       isFetchingRef.current = false;

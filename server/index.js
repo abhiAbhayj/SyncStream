@@ -7,6 +7,7 @@ import { initDB, db } from './config/db.js';
 
 import authRoutes from './routes/auth.js';
 import mediaRoutes from './routes/media.js';
+import { warmDashboardCache } from './controllers/mediaController.js';
 import roomRoutes from './routes/rooms.js';
 import musicRoutes from './routes/music.js';
 import streamRoutes from './routes/stream.js';
@@ -346,6 +347,8 @@ const startServer = async () => {
 
   server.listen(PORT, () => {
     console.log(`[Server] Run-level SUCCESS. Hosting on http://localhost:${PORT}`);
+    // Pre-warm dashboard catalog cache asynchronously on startup
+    warmDashboardCache();
   });
 };
 

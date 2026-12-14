@@ -638,9 +638,12 @@ export const MusicProvider = ({ children }) => {
     setIsShuffling(prev => !prev);
   }, []);
 
-  // Initialize YouTube IFrame API
+  // Initialize YouTube IFrame API lazily when a YouTube track is active
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (!isYouTubeTrack(currentTrack) && !pendingYtIdRef.current && !ytPlayerRef.current && !window.YT) {
+      return;
+    }
 
     const initYT = () => {
       if (ytPlayerRef.current || !window.YT || !window.YT.Player) return;
@@ -763,11 +766,13 @@ export const MusicProvider = ({ children }) => {
     };
 
     if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      tag.async = true;
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag?.parentNode?.insertBefore(tag, firstScriptTag);
+      }
       window.onYouTubeIframeAPIReady = () => {
         initYT();
       };
@@ -778,7 +783,7 @@ export const MusicProvider = ({ children }) => {
         initYT();
       };
     }
-  }, [volume, isMuted]);
+  }, [currentTrack, volume, isMuted]);
 
   // Polling for YouTube player playback time, duration and background watchdog
   useEffect(() => {

@@ -1545,65 +1545,119 @@ let lastCacheTime = 0;
 const CACHE_DURATION = 5 * 60 * 1000; // 5 min live cache — keeps Trending & Ongoing Anime fresh!
 let dashboardPromise = null;
 
-// 1. Get Trending/Dashboard Grid Content
-export const getTrending = async (req, res) => {
-  const forceRefresh = req.query.refresh === '1';
+// 1. Get Trending/Dashboard Grid Content (shared builder + HTTP handler + boot warmer)
+const fetchMangaDashboardSection = async () => {
+  const fallback = [
+    {
+      id: 'f84b6f89-8d77-4c3e-a4b5-ea9ef076d54d',
+      title: 'Sample Manga (MangaDex Down)',
+      overview: 'A beautiful manga placeholder. Please check back when MangaDex returns.',
+      poster_path: null,
+      release_date: '2026',
+      vote_average: 8.0,
+      media_type: 'manga'
+    }
+  ];
+
   try {
-    // Return cached dashboard data if available and fresh (unless force-refresh requested)
-    if (!forceRefresh && dashboardCache && (Date.now() - lastCacheTime < CACHE_DURATION)) {
-      return res.json(dashboardCache);
-    }
+    const [trendingMangaRes, ongoingMangaRes, latestMangaRes] = await Promise.all([
+      axios.get('https://api.mangadex.org/manga?limit=25&order[followedCount]=desc'),
+      axios.get('https://api.mangadex.org/manga?limit=25&status[]=ongoing&order[followedCount]=desc'),
+      axios.get('https://api.mangadex.org/manga?limit=25&availableTranslatedLanguage[]=en&order[latestUploadedChapter]=desc')
+    ]);
 
-    // Await existing fetch if another user is already generating the dashboard
-    if (dashboardPromise) {
-      try {
-        const data = await dashboardPromise;
-        return res.json(data);
-      } catch (err) {
-        // Fallthrough if the promise failed, we'll try again
-      }
-    }
+    const trendingRaw = trendingMangaRes.data?.data || [];
+    const ongoingRaw = ongoingMangaRes.data?.data || [];
+    const latestRaw = latestMangaRes.data?.data || [];
 
-    dashboardPromise = (async () => {
+    // Warm cover cache across all 3 lists in a single batched lookup
+    await resolveMangaCovers([...trendingRaw, ...ongoingRaw, ...latestRaw]);
+
+    const [tAll, oAll, lAll] = await Promise.all([
+      formatMangaDexItems(trendingRaw, { dateMode: 'created' }),
+      formatMangaDexItems(ongoingRaw, { dateMode: 'created' }),
+      formatMangaDexItems(latestRaw, { dateMode: 'latest' })
+    ]);
+
+    const keepCovered = (arr) => {
+      const covered = arr.filter((item) => isValidCoverUrl(item.poster_path));
+      return (covered.length > 0 ? covered : arr).slice(0, 20);
+    };
+
+    return {
+      trendingManga: keepCovered(tAll),
+      ongoingManga: keepCovered(oAll),
+      latestManga: keepCovered(lAll)
+    };
+  } catch (err) {
+    console.error('MangaDex API dashboard query error:', err.message);
+    return {
+      trendingManga: fallback,
+      ongoingManga: fallback,
+      latestManga: fallback
+    };
+  }
+};
+
+const getOrBuildTrendingDashboard = async (forceRefresh = false) => {
+  if (!forceRefresh && dashboardCache && (Date.now() - lastCacheTime < CACHE_DURATION)) {
+    return dashboardCache;
+  }
+
+  if (dashboardPromise) {
+    try {
+      return await dashboardPromise;
+    } catch {
+      // Fallthrough if shared promise rejected
+    }
+  }
+
+  dashboardPromise = (async () => {
+    try {
       // A. Fetch Movies & TV (TMDB or Fallback)
-    let tmdbMovies = [];
-    let tmdbTv = [];
-    let ongoingMovies = [];
-    let ongoingTv = [];
-    let airingTodayTv = [];
-    let upcomingMovies = [];
-    let upcomingTv = [];
-    let trendingAnime = [];
-    let ongoingAnime = [];
-    let upcomingAnime = [];
-    let scheduleAnime = [];
+      let tmdbMovies = [];
+      let tmdbTv = [];
+      let ongoingMovies = [];
+      let ongoingTv = [];
+      let airingTodayTv = [];
+      let upcomingMovies = [];
+      let upcomingTv = [];
+      let trendingAnime = [];
+      let ongoingAnime = [];
+      let upcomingAnime = [];
+      let scheduleAnime = [];
 
-    const mapMovie = m => ({
-      id: m.id.toString(),
-      title: m.title,
-      overview: m.overview,
-      poster_path: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : null,
-      release_date: m.release_date || '',
-      vote_average: m.vote_average,
-      media_type: 'movie',
-      runtime: m.runtime || null,
-      duration: m.runtime || null
-    });
+      const mapMovie = m => ({
+        id: m.id.toString(),
+        title: m.title,
+        overview: m.overview,
+        poster_path: m.poster_path ? `https://image.tmdb.org/t/p/w500${m.poster_path}` : null,
+        release_date: m.release_date || '',
+        vote_average: m.vote_average,
+        media_type: 'movie',
+        runtime: m.runtime || null,
+        duration: m.runtime || null
+      });
 
-    const mapTv = t => ({
-      id: t.id.toString(),
-      title: t.name,
-      overview: t.overview,
-      poster_path: t.poster_path ? `https://image.tmdb.org/t/p/w500${t.poster_path}` : null,
-      release_date: t.first_air_date || '',
-      vote_average: t.vote_average,
-      media_type: 'tv',
-      runtime: t.runtime || (t.episode_run_time && t.episode_run_time[0]) || null,
-      duration: t.runtime || (t.episode_run_time && t.episode_run_time[0]) || null
-    });
+      const mapTv = t => ({
+        id: t.id.toString(),
+        title: t.name,
+        overview: t.overview,
+        poster_path: t.poster_path ? `https://image.tmdb.org/t/p/w500${t.poster_path}` : null,
+        release_date: t.first_air_date || '',
+        vote_average: t.vote_average,
+        media_type: 'tv',
+        runtime: t.runtime || (t.episode_run_time && t.episode_run_time[0]) || null,
+        duration: t.runtime || (t.episode_run_time && t.episode_run_time[0]) || null
+      });
 
-    // Fetch LIVE real-time Anime feeds (AniList GraphQL + Jikan MAL fallback) in parallel with TMDB
-    const liveAnimePromise = fetchLiveAniListDashboard(forceRefresh);
+      // Kick off Anime, Manga, Music, and TMDB requests in true 4-way parallel (no sequential waterfalls)
+      const liveAnimePromise = fetchLiveAniListDashboard(forceRefresh);
+      const mangaPromise = fetchMangaDashboardSection();
+      const musicPromise = getTrendingMusicDirect(12).catch((err) => {
+        console.warn('Trending music fetch in dashboard failed:', err.message);
+        return [];
+      });
 
     if (isTmdbConfigured()) {
       try {
@@ -1770,64 +1824,11 @@ export const getTrending = async (req, res) => {
       }
     }
 
-    // C. Fetch Manga (MangaDex API metadata + browser-safe AniList/Kitsu/MU covers)
-    let trendingManga = [];
-    let ongoingManga = [];
-    let latestManga = [];
-
-    try {
-      const [trendingMangaRes, ongoingMangaRes, latestMangaRes] = await Promise.all([
-        axios.get('https://api.mangadex.org/manga?limit=25&order[followedCount]=desc'),
-        axios.get('https://api.mangadex.org/manga?limit=25&status[]=ongoing&order[followedCount]=desc'),
-        axios.get('https://api.mangadex.org/manga?limit=25&availableTranslatedLanguage[]=en&order[latestUploadedChapter]=desc')
-      ]);
-
-      const trendingRaw = trendingMangaRes.data?.data || [];
-      const ongoingRaw = ongoingMangaRes.data?.data || [];
-      const latestRaw = latestMangaRes.data?.data || [];
-
-      // Warm cover cache across all 3 lists in a single batched lookup
-      await resolveMangaCovers([...trendingRaw, ...ongoingRaw, ...latestRaw]);
-
-      const [tAll, oAll, lAll] = await Promise.all([
-        formatMangaDexItems(trendingRaw, { dateMode: 'created' }),
-        formatMangaDexItems(ongoingRaw, { dateMode: 'created' }),
-        formatMangaDexItems(latestRaw, { dateMode: 'latest' })
-      ]);
-
-      const keepCovered = (arr) => {
-        const covered = arr.filter((item) => isValidCoverUrl(item.poster_path));
-        return (covered.length > 0 ? covered : arr).slice(0, 20);
-      };
-
-      trendingManga = keepCovered(tAll);
-      ongoingManga = keepCovered(oAll);
-      latestManga = keepCovered(lAll);
-    } catch (err) {
-      console.error('MangaDex API dashboard query error:', err.message);
-      const fallback = [
-        {
-          id: 'f84b6f89-8d77-4c3e-a4b5-ea9ef076d54d',
-          title: 'Sample Manga (MangaDex Down)',
-          overview: 'A beautiful manga placeholder. Please check back when MangaDex returns.',
-          poster_path: null,
-          release_date: '2026',
-          vote_average: 8.0,
-          media_type: 'manga'
-        }
-      ];
-      trendingManga = fallback;
-      ongoingManga = fallback;
-      latestManga = fallback;
-    }
-
-    // D. Fetch Trending Music (Live Daily Hits)
-    let trendingMusic = [];
-    try {
-      trendingMusic = await getTrendingMusicDirect(12);
-    } catch (err) {
-      console.warn('Trending music fetch in dashboard failed:', err.message);
-    }
+    // Await Manga & Music feeds that were kicked off in parallel at the start of dashboard generation
+    const [{ trendingManga, ongoingManga, latestManga }, trendingMusic] = await Promise.all([
+      mangaPromise,
+      musicPromise
+    ]);
 
     // Enrich all Movie, TV & Anime sections with authoritative HD / CAM quality tags
     await Promise.all([
@@ -1885,14 +1886,30 @@ export const getTrending = async (req, res) => {
       lastCacheTime = Date.now();
     }
 
-    return dashboardData;
-    })();
+      return dashboardData;
+    } finally {
+      dashboardPromise = null;
+    }
+  })();
 
-    const data = await dashboardPromise;
-    dashboardPromise = null;
+  return await dashboardPromise;
+};
+
+export const warmDashboardCache = () => {
+  return getOrBuildTrendingDashboard(false).catch((err) => {
+    console.warn('[WarmCache] Background dashboard warmup skipped:', err.message);
+  });
+};
+
+export const getTrending = async (req, res) => {
+  const forceRefresh = req.query.refresh === '1';
+  try {
+    const data = await getOrBuildTrendingDashboard(forceRefresh);
+    if (!forceRefresh) {
+      res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
+    }
     res.json(data);
   } catch (error) {
-    dashboardPromise = null;
     console.error('[Media Controller Trending Error]:', error);
     res.status(500).json({ error: 'Failed to fetch catalog content.' });
   }
