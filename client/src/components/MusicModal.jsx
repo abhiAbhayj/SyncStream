@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useMusic } from '../context/MusicContext';
 import EqualizerBars from './EqualizerBars';
@@ -283,18 +284,39 @@ export default function MusicModal() {
     return currentTime >= line.time;
   });
 
-  // Auto-scroll active lyric into center view
+  // Auto-scroll active lyric ONLY inside the lyrics container so mobile header never shifts out of viewport
   useEffect(() => {
-    if (modalTab === 'lyrics' && lyricsContainerRef.current && activeLyricIndex !== -1) {
-      const activeEl = lyricsContainerRef.current.children[activeLyricIndex];
+    const container = lyricsContainerRef.current;
+    if (modalTab === 'lyrics' && container && activeLyricIndex !== -1) {
+      const activeEl = container.children[activeLyricIndex];
       if (activeEl) {
-        activeEl.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
+        const containerRect = container.getBoundingClientRect();
+        const activeRect = activeEl.getBoundingClientRect();
+        const targetTop =
+          container.scrollTop +
+          (activeRect.top - containerRect.top) -
+          container.clientHeight / 2 +
+          activeRect.height / 2;
+        container.scrollTo({
+          top: Math.max(0, targetTop),
+          behavior: 'smooth'
         });
       }
     }
   }, [activeLyricIndex, modalTab]);
+
+  // Lock background page scroll on mobile while expanded modal is open
+  useEffect(() => {
+    if (!isExpanded || !currentTrack || typeof document === 'undefined') return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehaviorY;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehaviorY = 'contain';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overscrollBehaviorY = prevHtmlOverscroll;
+    };
+  }, [isExpanded, currentTrack]);
 
   const handleCloseModal = () => {
     setIsExpanded(false);
@@ -343,13 +365,13 @@ export default function MusicModal() {
     }
   };
 
-  return (
+  const modalContent = (
     <div
       onMouseMove={isDragging ? handleMouseMove : undefined}
       onMouseUp={isDragging ? handleMouseUp : undefined}
       onTouchMove={isDragging ? handleMouseMove : undefined}
       onTouchEnd={isDragging ? handleMouseUp : undefined}
-      className="fixed inset-0 z-[9999] flex flex-col justify-between bg-gradient-to-b from-[#090b16] via-[#0f142b] to-[#070812] text-white p-2.5 xs:p-3 sm:p-5 md:p-6 select-none overflow-hidden animate-fade-in"
+      className="fixed inset-0 z-[9999] flex flex-col justify-between w-full h-[100dvh] max-h-[100dvh] bg-gradient-to-b from-[#090b16] via-[#0f142b] to-[#070812] text-white p-2 xs:p-3 sm:p-5 md:p-6 select-none overflow-hidden overscroll-none animate-fade-in"
     >
       {/* Ambient Blurred Artwork Background */}
       <div
@@ -380,67 +402,71 @@ export default function MusicModal() {
         style={{ background: 'radial-gradient(circle, rgba(var(--accent-pink), 0.5), transparent 70%)' }}
       />
 
-      {/* ── TOP BAR: Navigation & Tabs ── */}
-      <header className="relative z-20 flex items-center justify-between max-w-2xl mx-auto w-full shrink-0 gap-1 xs:gap-2 pt-[env(safe-area-inset-top,0.25rem)] pb-1">
+      {/* ── TOP BAR: Navigation & Tabs (Pinned at top across mobile/tablet/desktop) ── */}
+      <header className="relative z-30 flex items-center justify-between max-w-2xl mx-auto w-full shrink-0 gap-1.5 sm:gap-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 min-w-0">
         
         {/* Minimize Button */}
         <button
           type="button"
           onClick={handleMinimizeModal}
-          className="flex items-center gap-1.5 px-2 xs:px-3 sm:px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition font-bold text-xs backdrop-blur-xl shrink-0 border border-white/15 shadow-md"
+          aria-label="Minimize music player"
+          className="flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-white transition font-bold text-xs backdrop-blur-xl shrink-0 border border-white/15 shadow-md"
           title="Minimize to Floating Bar"
         >
-          <ChevronDown className="w-4 h-4 text-accentCyan" />
+          <ChevronDown className="w-4 h-4 text-accentCyan shrink-0" />
           <span className="hidden sm:inline">Minimize</span>
         </button>
 
         {/* Center Tab Switcher */}
-        <div className="flex items-center gap-0.5 xs:gap-1 bg-black/60 border border-white/20 p-0.5 xs:p-1 rounded-full backdrop-blur-2xl shadow-xl">
-          <button
-            type="button"
-            onClick={() => setModalTab('player')}
-            className={`flex items-center gap-1 xs:gap-1.5 px-2 xs:px-3 sm:px-4 py-1 xs:py-1.5 rounded-full text-[11px] xs:text-xs font-bold transition active:scale-95 ${
-              modalTab === 'player'
-                ? 'bg-gradient-to-r from-accentCyan to-accentPurple text-white shadow-[0_0_15px_rgba(var(--accent-cyan),0.4)]'
-                : 'text-gray-300 hover:text-white'
-            }`}
-          >
-            <Music2 className="w-3 h-3 xs:w-3.5 xs:h-3.5 shrink-0" />
-            <span>Player</span>
-          </button>
-          
-          <button
-            type="button"
-            onClick={() => setModalTab('lyrics')}
-            className={`flex items-center gap-1 xs:gap-1.5 px-2 xs:px-3 sm:px-4 py-1 xs:py-1.5 rounded-full text-[11px] xs:text-xs font-bold transition active:scale-95 ${
-              modalTab === 'lyrics'
-                ? 'bg-gradient-to-r from-accentCyan to-accentPurple text-white shadow-[0_0_15px_rgba(var(--accent-cyan),0.4)]'
-                : 'text-gray-300 hover:text-white'
-            }`}
-          >
-            <FileText className="w-3 h-3 xs:w-3.5 xs:h-3.5 shrink-0" />
-            <span>Lyrics</span>
-          </button>
+        <div className="flex items-center justify-center min-w-0 shrink max-w-full overflow-x-auto scrollbar-none bg-black/60 border border-white/20 p-0.5 sm:p-1 rounded-full backdrop-blur-2xl shadow-xl">
+          <div className="flex items-center justify-center gap-0.5 sm:gap-1">
+            <button
+              type="button"
+              onClick={() => setModalTab('player')}
+              className={`flex items-center gap-1 sm:gap-1.5 px-1.5 xs:px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] xs:text-[11px] sm:text-xs font-bold transition active:scale-95 whitespace-nowrap shrink-0 ${
+                modalTab === 'player'
+                  ? 'bg-gradient-to-r from-accentCyan to-accentPurple text-white shadow-[0_0_15px_rgba(var(--accent-cyan),0.4)]'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              <Music2 className="w-2.5 h-2.5 xs:w-3 xs:h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>Player</span>
+            </button>
+            
+            <button
+              type="button"
+              onClick={() => setModalTab('lyrics')}
+              className={`flex items-center gap-1 sm:gap-1.5 px-1.5 xs:px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] xs:text-[11px] sm:text-xs font-bold transition active:scale-95 whitespace-nowrap shrink-0 ${
+                modalTab === 'lyrics'
+                  ? 'bg-gradient-to-r from-accentCyan to-accentPurple text-white shadow-[0_0_15px_rgba(var(--accent-cyan),0.4)]'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              <FileText className="w-2.5 h-2.5 xs:w-3 xs:h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>Lyrics</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setModalTab('queue')}
-            className={`flex items-center gap-1 xs:gap-1.5 px-2 xs:px-3 sm:px-4 py-1 xs:py-1.5 rounded-full text-[11px] xs:text-xs font-bold transition active:scale-95 whitespace-nowrap ${
-              modalTab === 'queue'
-                ? 'bg-gradient-to-r from-accentCyan to-accentPurple text-white shadow-[0_0_15px_rgba(var(--accent-cyan),0.4)]'
-                : 'text-gray-300 hover:text-white'
-            }`}
-          >
-            <ListMusic className="w-3 h-3 xs:w-3.5 xs:h-3.5 shrink-0" />
-            <span>Queue ({queue.length})</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setModalTab('queue')}
+              className={`flex items-center gap-1 sm:gap-1.5 px-1.5 xs:px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] xs:text-[11px] sm:text-xs font-bold transition active:scale-95 whitespace-nowrap shrink-0 ${
+                modalTab === 'queue'
+                  ? 'bg-gradient-to-r from-accentCyan to-accentPurple text-white shadow-[0_0_15px_rgba(var(--accent-cyan),0.4)]'
+                  : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              <ListMusic className="w-2.5 h-2.5 xs:w-3 xs:h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="tabular-nums">Queue ({queue.length})</span>
+            </button>
+          </div>
         </div>
 
         {/* Close Button */}
         <button
           type="button"
           onClick={handleCloseModal}
-          className="w-7 h-7 xs:w-8 xs:h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-red-500/40 active:scale-95 text-white hover:text-red-200 transition border border-white/15 shadow-md shrink-0"
+          aria-label="Stop and close music player"
+          className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-red-500/40 active:scale-95 text-white hover:text-red-200 transition border border-white/15 shadow-md shrink-0"
           title="Stop & Close Music"
         >
           <X className="w-3.5 h-3.5 xs:w-4 xs:h-4 stroke-[2.5]" />
@@ -448,13 +474,13 @@ export default function MusicModal() {
       </header>
 
       {/* ── MAIN STAGE AREA ── */}
-      <main className="relative z-10 max-w-2xl mx-auto w-full flex-1 min-h-0 flex flex-col items-center justify-center overflow-hidden py-1">
+      <main className="relative z-10 max-w-2xl mx-auto w-full flex-1 min-h-0 flex flex-col items-center justify-start overflow-hidden py-1 sm:py-2">
         
         {/* 1. PLAYER VIEW */}
         {modalTab === 'player' && (
-          <div className="flex-1 min-h-0 flex flex-col items-center justify-between gap-1.5 xs:gap-2 sm:gap-3 w-full animate-fade-in text-center px-2 py-1 my-auto overflow-y-auto scrollbar-none">
+          <div className="w-full h-full min-h-0 flex-1 flex flex-col items-center gap-1.5 xs:gap-2 sm:gap-3 animate-fade-in text-center px-1 sm:px-2 py-0.5 overflow-hidden">
             
-            {/* View Style Switcher */}
+            {/* View Style Switcher (Pinned above stage) */}
             <div className="flex items-center gap-1 bg-white/15 border-2 border-white/20 p-0.5 rounded-full text-[10.5px] xs:text-[11px] font-bold text-slate-200 backdrop-blur-md shrink-0 shadow-md">
               <button
                 type="button"
@@ -473,6 +499,9 @@ export default function MusicModal() {
                 <span>Vinyl Disc</span>
               </button>
             </div>
+
+            {/* Artwork + Track Metadata Stage (Scrolls cleanly inside viewport only on tiny screens) */}
+            <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-evenly gap-1.5 xs:gap-2 sm:gap-3 overflow-y-auto overscroll-contain touch-pan-y scrollbar-none py-1">
 
             {/* Artwork + Live Canvas Audio Spectrum Visualizer Stage */}
             <div className="relative flex items-center justify-center my-auto shrink-0 w-56 h-56 xs:w-64 xs:h-64 sm:w-80 sm:h-80 md:w-[22rem] md:h-[22rem] max-h-[34vh] sm:max-h-[42vh]">
@@ -690,7 +719,7 @@ export default function MusicModal() {
                 {cleanArtistName(currentTrack.artist, currentTrack)}
               </p>
             </div>
-
+            </div>
           </div>
         )}
 
@@ -751,7 +780,7 @@ export default function MusicModal() {
             ) : lyricsData.synced && lyricsData.syncedLyrics.length > 0 ? (
               <div
                 ref={lyricsContainerRef}
-                className="overflow-y-auto space-y-2.5 sm:space-y-3.5 flex-1 min-h-0 pr-1.5 sm:pr-3 custom-scrollbar py-4 select-none"
+                className="overflow-y-auto overscroll-contain touch-pan-y space-y-2.5 sm:space-y-3.5 flex-1 min-h-0 pr-1.5 sm:pr-3 custom-scrollbar py-4 select-none"
               >
                 {lyricsData.syncedLyrics.map((line, idx) => {
                   const isActive = idx === activeLyricIndex;
@@ -794,7 +823,7 @@ export default function MusicModal() {
                 })}
               </div>
             ) : lyricsData.plainLyrics && !lyricsData.plainLyrics.toLowerCase().includes('no synchronized or plain lyrics') && !lyricsData.plainLyrics.toLowerCase().includes('no lyrics available') ? (
-              <div className="overflow-y-auto space-y-1.5 flex-1 min-h-0 pr-1.5 sm:pr-3 custom-scrollbar py-4 text-center sm:text-left select-none">
+              <div className="overflow-y-auto overscroll-contain touch-pan-y space-y-1.5 flex-1 min-h-0 pr-1.5 sm:pr-3 custom-scrollbar py-4 text-center sm:text-left select-none">
                 {lyricsData.plainLyrics.split(/\r?\n/).map((line, idx) => {
                   const trimmed = line.trim();
                   if (!trimmed) {
@@ -859,7 +888,7 @@ export default function MusicModal() {
               </h2>
             </div>
 
-            <div className="overflow-y-auto space-y-2 flex-1 min-h-0 pr-1.5 sm:pr-2 custom-scrollbar py-3">
+            <div className="overflow-y-auto overscroll-contain touch-pan-y space-y-2 flex-1 min-h-0 pr-1.5 sm:pr-2 custom-scrollbar py-3">
               {queue.map((t, idx) => {
                 const isCurrent = Boolean(
                   currentTrack &&
@@ -898,11 +927,12 @@ export default function MusicModal() {
                         <p className="text-[11px] text-gray-400 truncate">{cleanText(t.artist)}</p>
                       </div>
                     </div>
-                    <span className="text-[11px] font-mono text-gray-400">{formatTime(t.duration)}</span>
+                    <span className="text-[11px] font-mono text-gray-400 shrink-0 tabular-nums">{formatTime(t.duration)}</span>
                     <button
                       type="button"
                       onClick={() => removeFromQueue(idx)}
-                      className="p-1.5 text-gray-400 hover:text-red-400 active:scale-90"
+                      aria-label="Remove from queue"
+                      className="p-1.5 text-gray-400 hover:text-red-400 active:scale-90 shrink-0"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -916,7 +946,7 @@ export default function MusicModal() {
       </main>
 
       {/* ── BOTTOM AUDIO CONTROLS & SCRUBBER ── */}
-      <footer className="relative z-20 max-w-lg mx-auto w-full shrink-0 space-y-2 pt-1 pb-[env(safe-area-inset-bottom,0.25rem)] px-3">
+      <footer className="relative z-30 max-w-lg mx-auto w-full shrink-0 space-y-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] px-2 sm:px-3">
         
         {/* Scrubber Bar */}
         <div className="space-y-1 px-1">
@@ -1094,4 +1124,8 @@ export default function MusicModal() {
 
     </div>
   );
+
+  return typeof document !== 'undefined' && document.body
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }
