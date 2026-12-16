@@ -86,6 +86,34 @@ const testTitles = [
     rawArtist: 'Sachin-Jigar, Boney M., Arijit Singh',
     expectedTitle: 'Daddy Cool - KING Version',
     expectedArtist: 'Sachin-Jigar'
+  },
+  {
+    desc: 'Devotional title ending in "by <KnownArtist>"',
+    rawTitle: 'Hanuman Chalisa by Shankar Mahadevan',
+    rawArtist: 'Shankar Mahadevan',
+    expectedTitle: 'Hanuman Chalisa',
+    expectedArtist: 'Shankar Mahadevan'
+  },
+  {
+    desc: 'Classic title containing "by" must NOT be stripped when unrelated to artist',
+    rawTitle: 'Stand by Me',
+    rawArtist: 'Ben E. King',
+    expectedTitle: 'Stand by Me',
+    expectedArtist: 'Ben E. King'
+  },
+  {
+    desc: 'YouTube Anime OP where song follows pipe ("Opening 3 | Blue Bird")',
+    rawTitle: 'Naruto Shippuden Opening 3 | Blue Bird',
+    rawArtist: 'Crunchyroll',
+    expectedTitle: 'Blue Bird',
+    expectedArtist: ''
+  },
+  {
+    desc: 'Double-single-quote movie attribution tag ((From \'\'Leo\'\'))',
+    rawTitle: "Naa Ready (From ''Leo'')",
+    rawArtist: 'Anirudh Ravichander, Vijay',
+    expectedTitle: 'Naa Ready',
+    expectedArtist: 'Anirudh Ravichander'
   }
 ];
 
@@ -249,6 +277,38 @@ if (cleanLyricsArtist('Pritam, Arijit Singh') === 'Pritam') {
 } else {
   failed++;
   console.log('❌ FAIL | cleanLyricsArtist returned:', cleanLyricsArtist('Pritam, Arijit Singh'));
+}
+
+// Test D: Compound hyphenated artist equivalence (Ikimono-gakari == Ikimonogakari) + LRCLIB "Artist - Title" candidate cleaning
+const edgeCandidates = [
+  {
+    trackName: 'Imagine Dragons - Believer (Audio)',
+    artistName: 'Imagine Dragons',
+    duration: 203,
+    syncedLyrics: '[00:05.00]First things first\n[00:10.00]I am gonna say all the words inside my head',
+    plainLyrics: 'First things first'
+  }
+];
+const believerPick = pickBestLyricsCandidate(edgeCandidates, 'Believer', ['Imagine Dragons'], 204);
+const ikimonoCand = {
+  trackName: 'Blue Bird',
+  artistName: 'Ikimono-gakari',
+  duration: 218,
+  syncedLyrics: '[00:05.00]Habataitara\n[00:10.00]Modoranai to itte'
+};
+const ikimonoScore = scoreLyricsCandidate(ikimonoCand, 'Blue Bird', ['Ikimonogakari'], 215);
+const longChalisaScore = scoreLyricsCandidate(
+  { trackName: 'Hanuman Chalisa', artistName: 'Shankar Mahadevan', duration: 554, syncedLyrics: '[00:05.00]Shri\n[00:10.00]Guru' },
+  'Hanuman Chalisa',
+  ['Shankar Mahadevan'],
+  613
+);
+if (believerPick && ikimonoScore > 0.7 && longChalisaScore > 0.7) {
+  passed++;
+  console.log('✅ PASS | Matches "Artist - Title" candidates, hyphenated artists (Ikimono-gakari), and long devotional duration deltas');
+} else {
+  failed++;
+  console.log('❌ FAIL | Edge matching check failed:', { believer: Boolean(believerPick), ikimonoScore, longChalisaScore });
 }
 
 console.log(`\n=== RESULTS: ${passed} passed, ${failed} failed ===`);

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useMusic } from '../context/MusicContext';
 import EqualizerBars from './EqualizerBars';
+import { fetchClientDirectLrclibLyrics } from '../utils/clientLyricsFallback';
 import {
   Play,
   Pause,
@@ -256,21 +257,45 @@ export default function MusicModal() {
     });
 
     try {
-      const res = await axios.get('/api/music/lyrics', {
-        params: {
-          title: cleanText(track.title),
-          artist: cleanText(rawArtistParam),
-          duration: effectiveDur,
-          album: track.album || '',
-          songId: track.id || '',
-          ...(forceRefresh ? { refresh: '1' } : {})
-        },
-        timeout: 15000
-      });
+      let resolvedPayload = null;
+      try {
+        const res = await axios.get('/api/music/lyrics', {
+          params: {
+            title: cleanText(track.title),
+            artist: cleanText(rawArtistParam),
+            duration: effectiveDur,
+            album: track.album || '',
+            songId: track.id || '',
+            ...(forceRefresh ? { refresh: '1' } : {})
+          },
+          timeout: 6500
+        });
+        resolvedPayload = res.data || null;
+      } catch {
+        resolvedPayload = null;
+      }
 
       if (reqSeq !== lyricsReqSeqRef.current) return;
 
-      const isSynced = Boolean(res.data?.synced && res.data?.syncedLyrics?.length);
+      // If backend missed synced lyrics or timed out (e.g. cold Render / shared-IP rate limit),
+      // try direct browser CORS lookup against LRCLIB with strict same-song verification
+      if (!resolvedPayload?.synced) {
+        const directFallback = await fetchClientDirectLrclibLyrics({
+          title: cleanText(track.title),
+          artist: cleanText(rawArtistParam),
+          duration: effectiveDur
+        }).catch(() => null);
+
+        if (reqSeq !== lyricsReqSeqRef.current) return;
+
+        if (directFallback?.synced) {
+          resolvedPayload = directFallback;
+        } else if (!resolvedPayload?.has_lyrics && directFallback?.has_lyrics) {
+          resolvedPayload = directFallback;
+        }
+      }
+
+      const isSynced = Boolean(resolvedPayload?.synced && resolvedPayload?.syncedLyrics?.length);
       lastLyricsMetaRef.current = {
         id: track.id,
         durSent: effectiveDur,
@@ -279,11 +304,11 @@ export default function MusicModal() {
 
       setLyricsData({
         loading: false,
-        has_lyrics: res.data?.has_lyrics || false,
+        has_lyrics: resolvedPayload?.has_lyrics || false,
         synced: isSynced,
-        syncedLyrics: res.data?.syncedLyrics || [],
-        plainLyrics: res.data?.plainLyrics || '',
-        source: res.data?.source || null
+        syncedLyrics: resolvedPayload?.syncedLyrics || [],
+        plainLyrics: resolvedPayload?.plainLyrics || (resolvedPayload?.has_lyrics ? '' : 'No synchronized or plain lyrics were found for this track.'),
+        source: resolvedPayload?.source || null
       });
     } catch (err) {
       if (reqSeq !== lyricsReqSeqRef.current) return;

@@ -129,9 +129,9 @@ export const cleanLyricsArtist = (rawArtist) => extractArtistList(rawArtist).pri
 const stripParensAndAttribution = (str) => {
   if (!str) return '';
   let title = str
-    // Strip movie/show/OST parentheticals & bracket tags (handles straight & curly quotes)
-    .replace(/\s*[\(\[]\s*(?:from\s+["“'‘]?[^"”'’\)\]]*["”'’]?|theme\s+from[^)\]]*|original\s+(?:motion\s+picture\s+|television\s+)?soundtrack[^)\]]*|ost[^)\]]*|mgm\s*series[^)\]]*|tv\s*series[^)\]]*)\s*[\)\]]/gi, '')
-    .replace(/\s*-\s*(?:from\s+["“'‘]?[^"”'’\n]+["”'’]?|from\s+the\s+(?:original\s+)?(?:television|tv)\s*series[^\n]*|from\s+the\s+film[^\n]*|theme\s+from[^\n]*)/gi, '')
+    // Strip movie/show/OST parentheticals & bracket tags (handles straight, curly, and double-single quotes ''Leo'')
+    .replace(/\s*[\(\[]\s*(?:from\s+(?:'{1,2}|["“‘])?[^"”'’\)\]]*(?:'{1,2}|["”’])?|theme\s+from[^)\]]*|original\s+(?:motion\s+picture\s+|television\s+)?soundtrack[^)\]]*|ost[^)\]]*|mgm\s*series[^)\]]*|tv\s*series[^)\]]*)\s*[\)\]]/gi, '')
+    .replace(/\s*-\s*(?:from\s+(?:'{1,2}|["“‘])?[^"”'’\n]+(?:'{1,2}|["”’])?|from\s+the\s+(?:original\s+)?(?:television|tv)\s*series[^\n]*|from\s+the\s+film[^\n]*|theme\s+from[^\n]*)/gi, '')
     // Strip release/version/YouTube/Anime SEO parentheticals & brackets
     .replace(/\s*[\(\[]\s*(?:official\s*(?:music\s*)?(?:lyric\s*)?(?:video|audio)?|music\s*video|lyric\s*video|audio(?:\s*song)?|full\s*(?:song|audio|video)|hd|4k|visualizer|remastered(?:\s+\d{4})?|lyrics?|lyrical|extended(?:\s*version)?|tv\s*size|anime\s*version|film\s*version|single\s*version|album\s*version|radio\s*edit|duet(?:\s*version)?|male\s*version|female\s*version|unplugged|acoustic|hindi|tamil|telugu|kannada|malayalam|punjabi|english|feat\.?[^)\]]*|ft\.?[^)\]]*|with\s+[^)\]]*|remix[^)\]]*|live[^)\]]*|[^)\]]*\b(?:op|ed|opening|ending)\b(?:\s*\d+)?)\s*[\)\]]/gi, '')
     .replace(/\s*-\s*(?:official\s*(?:music\s*)?(?:video|audio)|official\s*audio|lyrics?\s*video|hd|4k|visualizer|full\s*(?:song|video|audio)|lyrical)\s*$/gi, '')
@@ -161,15 +161,43 @@ export const cleanLyricsTitle = (rawTitle, knownArtistsInput) => {
     : extractArtistList(knownArtistsInput || '');
   const effectiveKnown = knownInfo.isLabelOnly ? [] : knownInfo.allArtists;
 
-  // Extract trailing Ft./Feat. info inside pipes before stripping pipe segments
+  // Extract trailing Ft./Feat. info inside pipes before resolving pipe segments
   const pipeFeatMatch = title.match(/\|\s*(?:feat\.?|ft\.?)\s+([^|\(\[]+)/i);
   if (pipeFeatMatch) {
     const extra = extractArtistList(pipeFeatMatch[1]).allArtists;
     if (extra.length) embeddedArtists.push(...extra);
   }
 
-  // Strip anything after a bare pipe e.g. "Song | Official Video | Label"
-  title = title.replace(/\s*\|.*$/g, '').trim();
+  // Handle "Series Opening/OST | Actual Song Title" (e.g. "Naruto Shippuden Opening 3 | Blue Bird")
+  if (title.includes('|')) {
+    const pipeParts = title.split('|').map((s) => s.trim()).filter(Boolean);
+    if (
+      pipeParts.length >= 2 &&
+      !pipeParts[0].includes(' - ') &&
+      /\b(?:opening|ending|ost|soundtrack|theme|episode|ep\.?\s*\d+|trailer)\b/i.test(pipeParts[0]) &&
+      !/\b(?:official|video|audio|lyrics|ft\.?|feat\.?|records|channel|label|hd|4k)\b/i.test(pipeParts[1])
+    ) {
+      title = pipeParts[1];
+    } else {
+      title = pipeParts[0];
+    }
+  }
+
+  // Extract trailing "Title by Artist" ONLY when the trailing artist verifiably matches known artists (protects titles like "Stand by Me")
+  const byMatch = title.match(/^(.{3,80}?)\s+by\s+([^\(\[\-|]{2,50})$/i);
+  if (byMatch && effectiveKnown.length > 0) {
+    const candidateSong = byMatch[1].trim();
+    const candidateByArtist = byMatch[2].trim();
+    const byLower = candidateByArtist.toLowerCase();
+    const matchesKnown = effectiveKnown.some((ka) => {
+      const kl = ka.toLowerCase();
+      return kl.length >= 2 && (byLower.includes(kl) || kl.includes(byLower));
+    });
+    if (matchesKnown) {
+      embeddedArtists.push(...extractArtistList(candidateByArtist).allArtists);
+      title = candidateSong;
+    }
+  }
 
   // Check "LHS - RHS" split cleanly
   const hyphenMatch = title.match(/^([^\(\[\-]{2,70}?)\s+-\s+(.+)$/);
@@ -239,8 +267,16 @@ export const tokenSimilarity = (a, b, transliterateFn = null) => {
       .replace(/\s+/g, ' ')
       .trim();
   };
-  const setA = new Set(norm(a).split(' ').filter(Boolean));
-  const setB = new Set(norm(b).split(' ').filter(Boolean));
+  const normA = norm(a);
+  const normB = norm(b);
+  if (!normA || !normB) return 0;
+  // Compound hyphenated/spaced equivalence (e.g. "Ikimonogakari" vs "Ikimono-gakari")
+  const compactA = normA.replace(/\s+/g, '');
+  const compactB = normB.replace(/\s+/g, '');
+  if (compactA.length >= 4 && compactA === compactB) return 0.96;
+
+  const setA = new Set(normA.split(' ').filter(Boolean));
+  const setB = new Set(normB.split(' ').filter(Boolean));
   if (!setA.size || !setB.size) return 0;
   let inter = 0;
   for (const t of setA) {
@@ -291,8 +327,9 @@ export const scoreLyricsCandidate = (
   const candArtist = candidate.artistName || '';
   const candDuration = Number(candidate.duration) || 0;
 
-  // Strip soundtrack/MV suffixes on candidate title when comparing base song titles
-  const strippedCandTitle = stripParensAndAttribution(rawCandTitle) || rawCandTitle;
+  // Clean BOTH candidate title ("Artist - Title (Audio)") and target title consistently
+  const cleanedCandInfo = cleanLyricsTitle(rawCandTitle, candArtist);
+  const strippedCandTitle = cleanedCandInfo.cleanTitle || stripParensAndAttribution(rawCandTitle) || rawCandTitle;
   const strippedTargetTitle = stripParensAndAttribution(targetTitle) || targetTitle;
 
   const titleSim = Math.max(
@@ -328,8 +365,12 @@ export const scoreLyricsCandidate = (
   // Strict artist verification: refuse mismatched singers/covers
   if (hasKnownArtists && candArtist && artistSim < 0.15) return -1;
 
-  // Strict duration guard (allows up to 45s ONLY when BOTH title and artist strongly match for MV intros)
-  const maxDurDelta = titleSim >= 0.85 && artistSim >= 0.7 ? 45 : 30;
+  // Duration guard: strict 30s default; scales to max(45s, 20% of duration) ONLY when BOTH title and artist strongly match
+  // (Handles official YouTube MVs & long 7-10min devotional recordings safely without allowing wrong short songs)
+  const strongTrackMatch = titleSim >= 0.85 && artistSim >= 0.7;
+  const maxDurDelta = strongTrackMatch
+    ? Math.max(45, Math.round(targetDurationSec * 0.2))
+    : 30;
   if (targetDurationSec > 0 && candDuration > 0 && durDelta > maxDurDelta) return -1;
 
   const durScore = durDelta < 999 ? Math.max(0, 1 - durDelta / maxDurDelta) : 0.5;

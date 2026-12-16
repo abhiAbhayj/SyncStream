@@ -1,5 +1,5 @@
 // SyncStream Service Worker for PWA & Fast Asset Caching
-const CACHE_NAME = 'syncstream-v53-fast-boot-cache';
+const CACHE_NAME = 'syncstream-v54-live-lyrics-fast';
 
 self.addEventListener('install', () => {
   // Activate updated service worker immediately without waiting for tabs to close

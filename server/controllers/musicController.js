@@ -160,7 +160,7 @@ export const isSpamTrack = (song) => {
 
   // 2. Filter out Karaoke, backing track, amateur covers, practice, ringtone spam
   // Note: Do NOT reject "lyric", "lyrics", "lyrical", "full audio", or "full video" — many official Anime/OST/Movie uploads use these!
-  if (/\b(zzang karaoke|melody karaoke version|piano tutorial practice|ringtone download|karaoke version|party tyme karaoke|made popular by|in the style of|tribute band|tribute version|backing tracks?|\(cover\)|\[cover\]|audio jukebox)\b/i.test(text)) {
+  if (/\b(zzang karaoke|melody karaoke version|piano tutorial practice|ringtone download|karaoke version|party tyme karaoke|made popular by|originally performed by|in the style of|tribute band|tribute version|backing tracks?|\d+-?bit\b.*\bemulation|biography\s*\(ai\)|\(cover\)|\[cover\]|audio jukebox)\b/i.test(text)) {
     return true;
   }
 
@@ -908,23 +908,49 @@ export const searchMusic = async (req, res) => {
     for (const s of (ytSecondaryResults || [])) addUnique(s);
     for (const s of (itunesResults || [])) addUnique(s);
 
-    // Relevance scoring: ensure tracks matching the user's actual search terms rank above unrelated hits
+    // Relevance scoring: ensure authentic tracks & official artists outrank knockoffs/covers/low-play spam
     const queryTokens = (cleaned || normalizedQuery)
       .toLowerCase()
       .split(/\s+/)
       .filter(t => t.length >= 2);
     const corePhrase = (coreSubject || cleaned || normalizedQuery).toLowerCase();
+    const userWantsDerivative = /\b(cover|lofi|lo-?fi|piano|remix|masala|karaoke|instrumental|8d|16-?bit|8-?bit|slowed|reverb|mashup|tribute)\b/i.test(rawQuery);
 
     const scoreTrack = (song) => {
-      const hay = `${song.title || ''} ${song.artist || ''} ${song.album || ''}`.toLowerCase();
+      const titleLower = (song.title || '').toLowerCase();
+      const artistLower = (song.artist || '').toLowerCase();
+      const hay = `${titleLower} ${artistLower} ${(song.album || '').toLowerCase()}`;
       let score = 0;
-      if (corePhrase && hay.includes(corePhrase)) score += 20;
+
+      if (corePhrase && (titleLower.includes(corePhrase) || artistLower.includes(corePhrase))) {
+        score += 22;
+      } else if (corePhrase && hay.includes(corePhrase)) {
+        score += 14;
+      }
+
       for (const tok of queryTokens) {
         if (hay.includes(tok)) score += 5;
       }
-      // Slight quality/full-length preference on equal relevance
-      if (song.source === 'jiosaavn') score += 2;
-      else if (song.source === 'youtube') score += 1.5;
+
+      // Demote knockoffs, covers, 8-bit emulations, piano versions, and ultra-low-play uploads unless explicitly queried
+      if (!userWantsDerivative) {
+        if (/\b(cover|emulation|piano\s*version|lofi|lo-?fi|karaoke|masala|not a .* song|tribute|instrumental|remix)\b/i.test(titleLower)) {
+          score -= 28;
+        }
+        if (song.source === 'jiosaavn') {
+          const plays = parseInt(song.play_count || '0', 10) || 0;
+          if (plays >= 500000) score += 10;
+          else if (plays >= 50000) score += 6;
+          else if (plays > 0 && plays < 100) score -= 12;
+        }
+      }
+
+      if (song.source === 'youtube') {
+        score += 4;
+        if (/\bofficial\b|\bmusic\s*video\b|\blyric/i.test(titleLower)) score += 4;
+      } else if (song.source === 'jiosaavn') {
+        score += 2;
+      }
       return score;
     };
 
