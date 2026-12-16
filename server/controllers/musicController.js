@@ -1,6 +1,14 @@
 import axios from 'axios';
 import CryptoJS from 'crypto-js';
 import { db } from '../config/db.js';
+import {
+  parseDurationSecondsInput,
+  extractArtistList,
+  cleanLyricsTitle,
+  scoreLyricsCandidate,
+  pickBestLyricsCandidate,
+  parseSyncedLyrics
+} from '../utils/lyricsMatcher.js';
 
 const JIOSAAVN_BASE = 'https://www.jiosaavn.com/api.php';
 const DES_KEY = '38346591';
@@ -1221,307 +1229,303 @@ export const getSongDetails = async (req, res) => {
   }
 };
 
-// ── Lyrics Helpers ────────────────────────────────────────────────────────────
+// ── Lyrics Lookup Cache & Multi-Provider Synced Fetchers ──────────────────────
+const LRCLIB_HEADERS = {
+  'User-Agent': 'SyncStream/1.0 (https://github.com/abhiAbhayj/SyncStream)'
+};
+const NETEASE_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+  Referer: 'https://music.163.com/'
+};
 
-/**
- * Clean a raw track title coming from JioSaavn, YouTube, or user input.
- * Strips TV-show/movie attribution tags, YouTube SEO clutter, and "Artist - " prefix
- * when the supplied artist name matches the prefix.
- *
- * Returns { cleanTitle, embeddedArtist|null }
- * - embeddedArtist is non-null when the raw title is in "Artist - Title" form
- *   and the prefix verifiably matches the known artist, or is a short single-word name.
- */
-const cleanLyricsTitle = (rawTitle, knownArtist) => {
-  if (!rawTitle) return { cleanTitle: '', embeddedArtist: null };
+const lyricsCache = new Map(); // key -> { payload, expiresAt }
+const LYRICS_CACHE_HIT_TTL_MS = 30 * 60 * 1000;
+const LYRICS_CACHE_MISS_TTL_MS = 2 * 60 * 1000;
 
-  let title = rawTitle.trim();
-  let embeddedArtist = null;
+const setLyricsCache = (key, payload, isHit) => {
+  if (lyricsCache.size >= 500) {
+    const oldestKey = lyricsCache.keys().next().value;
+    if (oldestKey) lyricsCache.delete(oldestKey);
+  }
+  lyricsCache.set(key, {
+    payload,
+    expiresAt: Date.now() + (isHit ? LYRICS_CACHE_HIT_TTL_MS : LYRICS_CACHE_MISS_TTL_MS)
+  });
+};
 
-  // 1. Strip anything after a bare pipe  e.g. "Song | Official Video | Artist"
-  title = title.replace(/\s*\|.*$/g, '').trim();
+const stripLrcTagsToPlain = (lrcStr) => {
+  if (!lrcStr || typeof lrcStr !== 'string') return '';
+  return lrcStr
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => !/^(?:作词|作曲|编曲|制作人|混音|母带|录音|吉他|贝斯|鼓|和声|词曲|统筹|监制|出品|发行|OP|SP)\s*[:：]/i.test(l))
+    .join('\n')
+    .trim();
+};
 
-  // 2. Detect "Artist - Song Title (...)" format.
-  //    Strategy: split on the first " - ", then decide which side is artist vs title.
-  //    Rules:
-  //      a) Skip series/theme prefixes like "From Opening -", "OST -", "Theme -"
-  //      b) If we know the artist and the LHS matches, extract it (strip from title)
-  //      c) Otherwise don't swap — the first word group is usually the song title
-  const hyphenMatch = title.match(/^([^([\-]{2,60}?)\s+-\s+(.+)$/);
-  if (hyphenMatch) {
-    const lhs = hyphenMatch[1].trim();
-    const rhs = hyphenMatch[2].trim();
-    const lhsLower = lhs.toLowerCase();
+const fetchNetEaseLyricsCandidates = async (cleanTitle, targetArtists, targetDurationSec, rawArtistForQuery) => {
+  try {
+    const searchArtist = targetArtists[0] || rawArtistForQuery || '';
+    const q = searchArtist ? `${cleanTitle} ${searchArtist}` : cleanTitle;
+    const searchUrl = `https://music.163.com/api/search/get?s=${encodeURIComponent(q)}&type=1&limit=5`;
+    const searchRes = await axios.get(searchUrl, { headers: NETEASE_HEADERS, timeout: 3000 });
+    const songs = searchRes.data?.result?.songs || [];
+    if (!songs.length) return [];
 
-    const isSeriesPrefix = /^(from\s*opening|theme\s*song|ost|intro|opening|ending|insert\s*song)\b/.test(lhsLower);
-    if (!isSeriesPrefix) {
-      // Only use hyphen-split to strip artist prefix when known artist matches LHS
-      const artistMatchesLhs = knownArtist
-        ? (lhsLower.includes(knownArtist.toLowerCase().split(',')[0].trim().toLowerCase()) ||
-           knownArtist.toLowerCase().includes(lhsLower))
-        : false;
-
-      if (artistMatchesLhs) {
-        embeddedArtist = lhs;
-        title = rhs;
-      }
-      // No known artist: only extract if LHS is a short plain word(s) with no special chars
-      // AND the RHS doesn't look like "Artist (Series tag)" which would mean it's inverted
-      else if (!knownArtist) {
-        const lhsWords = lhs.trim().split(/\s+/);
-        const rhsHasArtistSeriesPattern = /^[\w\s]{1,30}\s*[\(\[][^\)\]]{3,}[\)\]]/.test(rhs);
-        if (lhsWords.length <= 3 && !/[\(\[]/.test(lhs) && !rhsHasArtistSeriesPattern) {
-          embeddedArtist = lhs;
-          title = rhs;
-        }
+    // Pre-score track metadata strictly BEFORE downloading lyrics payloads
+    const qualified = [];
+    for (const s of songs) {
+      const candArtist = (s.artists || []).map((a) => a.name).filter(Boolean).join(', ');
+      const preCand = {
+        trackName: s.name || '',
+        artistName: candArtist,
+        duration: Math.round((Number(s.duration) || 0) / 1000)
+      };
+      const preScore = scoreLyricsCandidate(preCand, cleanTitle, targetArtists, targetDurationSec, toEnglishText);
+      if (preScore >= 0.36) {
+        qualified.push({ id: s.id, preCand, preScore });
       }
     }
+
+    qualified.sort((a, b) => b.preScore - a.preScore);
+    const topTargets = qualified.slice(0, 2);
+    if (!topTargets.length) return [];
+
+    const lyricResults = await Promise.allSettled(
+      topTargets.map(async ({ id, preCand }) => {
+        const lyrUrl = `https://music.163.com/api/song/lyric?id=${id}&lv=1&tv=-1&kv=-1`;
+        const lRes = await axios.get(lyrUrl, { headers: NETEASE_HEADERS, timeout: 2800 });
+        const mainLrc = lRes.data?.lrc?.lyric || '';
+        const romaLrc = lRes.data?.romalrc?.lyric || '';
+
+        // Prefer romanized synced timestamps when primary LRC is mostly CJK Hanzi
+        const cjkCount = (mainLrc.match(/[\u4E00-\u9FFF]/g) || []).length;
+        const alphaNumCount = Math.max(1, mainLrc.replace(/\[[^\]]*\]|\s/g, '').length);
+        const preferRoma = cjkCount / alphaNumCount > 0.3 && /\[\d+:\d+/.test(romaLrc);
+        const chosenLrc = preferRoma ? romaLrc : mainLrc;
+        if (!chosenLrc) return null;
+
+        const hasSyncedTag = /\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/.test(chosenLrc);
+        return {
+          ...preCand,
+          syncedLyrics: hasSyncedTag ? chosenLrc : null,
+          plainLyrics: stripLrcTagsToPlain(chosenLrc),
+          _source: 'NetEase',
+          _providerBonus: 0
+        };
+      })
+    );
+
+    return lyricResults
+      .filter((r) => r.status === 'fulfilled' && r.value)
+      .map((r) => r.value);
+  } catch {
+    return [];
   }
-
-  // 3. Strip TV series / Movie attribution parentheticals:
-  //    (From "FROM"), [From "FROM" Season 1], (Theme from FROM), (OST), (Soundtrack)
-  //    (Original Television Soundtrack), - From the TV Series ...
-  title = title
-    .replace(/\s*[\(\[]\s*(?:from\s+[""]?[^""\)\]]*[""]?|theme\s+from[^)\]]*|original\s+(?:television\s+)?soundtrack[^)\]]*|ost[^)\]]*|mgm\s*series[^)\]]*|tv\s*series[^)\]]*)\s*[\)\]]/gi, '')
-    .replace(/\s*-\s*(?:from\s+the\s+(?:original\s+)?(?:television|tv)\s*series[^\n]*|from\s+the\s+film[^\n]*|theme\s+from[^\n]*)/gi, '')
-    .trim();
-
-  // 4. Strip common YouTube / release suffix clutter inside parens/brackets
-  title = title
-    .replace(/\s*[\(\[]\s*(?:official\s*(?:music\s*)?(?:lyric\s*)?video|audio(?:\s*song)?|hd|4k|full\s*song|visualizer|remastered(?:\s+\d{4})?|lyrics?|lyrical|feat\.?[^)\]]*|ft\.?[^)\]]*|with\s+[^)\]]*|remix[^)\]]*|live[^)\]]*)\s*[\)\]]/gi, '')
-    .replace(/\s*-\s*(?:official\s*(?:music\s*)?video|official\s*audio|lyrics?\s*video|hd|4k|visualizer)\s*$/gi, '')
-    .trim();
-
-  // 5. Strip trailing noise words left over
-  title = title
-    .replace(/\b(lyrical|official video|music video|full song|visualizer|audio song)\b/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-
-  return { cleanTitle: title || rawTitle.trim(), embeddedArtist };
-};
-
-/**
- * Clean a raw artist name: strip YouTube-channel suffixes, pick first credited artist.
- */
-const cleanLyricsArtist = (rawArtist) => {
-  if (!rawArtist) return '';
-  return rawArtist
-    .split(',')[0].split('&')[0].split('/')[0]
-    .replace(/\s*-\s*topic\s*$/i, '')
-    .replace(/\s*official\s*$/i, '')
-    .replace(/\s*vevo\s*$/i, '')
-    .replace(/\s*(?:records|music|tv|channel|audio|lyrics)\s*$/gi, '')
-    .trim();
-};
-
-/**
- * Token-level Jaccard similarity between two strings (case-insensitive, punctuation-stripped).
- * Returns 0.0 – 1.0
- */
-const tokenSimilarity = (a, b) => {
-  if (!a || !b) return 0;
-  const norm = (s) => s.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const setA = new Set(norm(a).split(' ').filter(Boolean));
-  const setB = new Set(norm(b).split(' ').filter(Boolean));
-  if (!setA.size || !setB.size) return 0;
-  let inter = 0;
-  for (const t of setA) { if (setB.has(t)) inter++; }
-  const union = new Set([...setA, ...setB]).size;
-  return inter / union;
-};
-
-/**
- * Score a single LRCLIB candidate against our target.
- * Returns a score 0–1 (higher = better match).
- * Returns -1 if the candidate is definitely wrong (hard rejection).
- */
-const scoreLyricsCandidate = (candidate, targetTitle, targetArtist, targetDurationSec) => {
-  const candTitle = candidate.trackName || '';
-  const candArtist = candidate.artistName || '';
-  const candDuration = Number(candidate.duration) || 0;
-
-  // Title similarity
-  const titleSim = tokenSimilarity(candTitle, targetTitle);
-
-  // Artist similarity (optional — 0.0 if no target artist)
-  const artistSim = targetArtist ? tokenSimilarity(candArtist, targetArtist) : 0.5;
-
-  // Duration delta
-  const durDelta = targetDurationSec > 0 && candDuration > 0
-    ? Math.abs(candDuration - targetDurationSec)
-    : 999;
-
-  // Hard rejection: title similarity too low
-  if (titleSim < 0.25) return -1;
-
-  // Hard rejection: artist provided + candidate artist totally different
-  if (targetArtist && artistSim < 0.1 && candArtist) return -1;
-
-  // Hard rejection: duration off by more than 30 seconds (if both durations are known)
-  if (targetDurationSec > 0 && candDuration > 0 && durDelta > 30) return -1;
-
-  // Composite score (title matters most, then artist, then duration closeness)
-  const durScore = durDelta < 999 ? Math.max(0, 1 - durDelta / 30) : 0.5;
-  return titleSim * 0.55 + artistSim * 0.30 + durScore * 0.15;
-};
-
-/**
- * From an array of LRCLIB search results, pick the best verified match.
- * Returns the winning candidate or null if nothing passes minimum confidence.
- */
-const pickBestLyricsCandidate = (candidates, targetTitle, targetArtist, targetDurationSec) => {
-  if (!Array.isArray(candidates) || candidates.length === 0) return null;
-
-  let best = null;
-  let bestScore = 0.30; // minimum confidence threshold
-
-  for (const cand of candidates) {
-    if (!cand.syncedLyrics && !cand.plainLyrics) continue;
-    const score = scoreLyricsCandidate(cand, targetTitle, targetArtist, targetDurationSec);
-    if (score > bestScore) {
-      best = cand;
-      bestScore = score;
-    }
-  }
-  return best;
 };
 
 // 5. Get Lyrics (Synced & Plain) Transliterated into English Latin Text
 export const getLyrics = async (req, res) => {
-  const { title, artist, duration, songId } = req.query;
+  const { title, artist, duration, songId, refresh } = req.query;
 
   if (!title) {
     return res.status(400).json({ error: 'Title is required for lyrics lookup' });
   }
 
-  const targetDurationSec = duration ? parseInt(duration, 10) : 0;
+  const targetDurationSec = parseDurationSecondsInput(duration);
+  const artistInfo = extractArtistList(artist || '');
+  const { cleanTitle, altTitle, embeddedArtists } = cleanLyricsTitle(title, artistInfo.allArtists);
 
-  // ── Title & artist cleaning ───────────────────────────────────────────────
-  // Pass raw artist to cleanLyricsTitle so it can verify "Artist - Song" splits safely
-  const rawCleanArtist = cleanLyricsArtist(artist || '');
-  const { cleanTitle, embeddedArtist } = cleanLyricsTitle(title, rawCleanArtist);
-  // Prefer explicitly supplied artist; fall back to artist embedded in title
-  const cleanArtist = rawCleanArtist || embeddedArtist || '';
+  // Use credited singers first; if raw artist was missing or a label channel (Sony/T-Series), use extracted artist from title
+  const effectiveTargetArtists =
+    !artistInfo.isLabelOnly && artistInfo.allArtists.length > 0
+      ? artistInfo.allArtists
+      : embeddedArtists;
+  const searchArtist = effectiveTargetArtists[0] || '';
 
-  const parseSyncedLyrics = (lrcString) => {
-    if (!lrcString) return [];
-    return lrcString
-      .split('\n')
-      .map((line) => {
-        const match = line.match(/\[(\d+):(\d+\.?\d*)\](.*)/);
-        if (!match) return null;
-        return {
-          time: parseInt(match[1], 10) * 60 + parseFloat(match[2]),
-          text: toEnglishText(match[3].trim())
-        };
-      })
-      .filter(Boolean);
-  };
+  const cacheKey = `${cleanTitle.toLowerCase()}|${effectiveTargetArtists.join(',').toLowerCase()}|${targetDurationSec}|${songId || ''}`;
+  if (refresh !== '1') {
+    const cached = lyricsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json(cached.payload);
+    }
+  }
 
   const buildLyricsResponse = (candidate) => {
-    const parsedLines = parseSyncedLyrics(candidate.syncedLyrics);
+    const parsedLines = candidate._parsedSynced || parseSyncedLyrics(candidate.syncedLyrics, toEnglishText);
+    const nonEmptyCount = parsedLines.filter((l) => Boolean(l.text)).length;
     return {
       has_lyrics: true,
-      synced: parsedLines.length > 0,
-      syncedLyrics: parsedLines,
+      synced: nonEmptyCount >= 2,
+      syncedLyrics: nonEmptyCount >= 2 ? parsedLines : [],
       plainLyrics: toEnglishText(candidate.plainLyrics || ''),
-      source: 'LRCLIB'
+      source: candidate._source || 'LRCLIB'
     };
   };
 
   try {
-    // ── Stage 1: LRCLIB exact /api/get with track + artist + duration ─────────
-    try {
-      let lrcUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`;
-      if (targetDurationSec) lrcUrl += `&duration=${targetDurationSec}`;
+    const plainFallbackPool = [];
 
-      const lrcRes = await axios.get(lrcUrl, {
-        headers: { 'User-Agent': 'SyncStream/1.0 (https://github.com/abhiAbhayj/SyncStream)' },
-        timeout: 4500
-      });
+    // ── Stage 1: Fast LRCLIB exact /api/get lookup ───────────────────────────
+    if (searchArtist) {
+      try {
+        let lrcUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(searchArtist)}`;
+        if (targetDurationSec > 0) lrcUrl += `&duration=${targetDurationSec}`;
 
-      if (lrcRes.data && (lrcRes.data.syncedLyrics || lrcRes.data.plainLyrics)) {
-        // Exact endpoint already matches by LRCLIB — still validate artist isn't totally wrong
-        const score = scoreLyricsCandidate(lrcRes.data, cleanTitle, cleanArtist, targetDurationSec);
-        if (score >= 0) {
-          return res.json(buildLyricsResponse(lrcRes.data));
+        const lrcRes = await axios.get(lrcUrl, { headers: LRCLIB_HEADERS, timeout: 3000 });
+        if (lrcRes.data && (lrcRes.data.syncedLyrics || lrcRes.data.plainLyrics)) {
+          const cand = { ...lrcRes.data, _source: 'LRCLIB', _providerBonus: 0.04 };
+          const score = scoreLyricsCandidate(cand, cleanTitle, effectiveTargetArtists, targetDurationSec, toEnglishText);
+          if (score >= 0) {
+            const parsed = cand.syncedLyrics ? parseSyncedLyrics(cand.syncedLyrics, toEnglishText) : [];
+            if (parsed.filter((l) => Boolean(l.text)).length >= 2) {
+              const payload = buildLyricsResponse({ ...cand, _parsedSynced: parsed });
+              setLyricsCache(cacheKey, payload, true);
+              return res.json(payload);
+            }
+            if (cand.plainLyrics) plainFallbackPool.push(cand);
+          }
+        }
+      } catch {}
+    }
+
+    // ── Stage 2: Parallel Multi-Query LRCLIB + Verified NetEase Synced Search ──
+    const lrcSearchUrls = [];
+    if (searchArtist) {
+      lrcSearchUrls.push(
+        `https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(searchArtist)}`
+      );
+    }
+    if (effectiveTargetArtists.length > 1) {
+      // Catches Bollywood/OST tracks where lyricist or composer is listed 1st and lead singer 2nd
+      lrcSearchUrls.push(
+        `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTitle} ${effectiveTargetArtists[1]}`)}`
+      );
+    }
+    lrcSearchUrls.push(
+      `https://lrclib.net/api/search?q=${encodeURIComponent(altTitle || cleanTitle)}`
+    );
+
+    const uniqueLrcUrls = [...new Set(lrcSearchUrls)];
+
+    const [netEaseSettled, ...lrcSettled] = await Promise.allSettled([
+      fetchNetEaseLyricsCandidates(cleanTitle, effectiveTargetArtists, targetDurationSec, searchArtist),
+      ...uniqueLrcUrls.map((u) => axios.get(u, { headers: LRCLIB_HEADERS, timeout: 3800 }))
+    ]);
+
+    const lrclibCandidates = [];
+    for (const item of lrcSettled) {
+      if (item.status === 'fulfilled' && Array.isArray(item.value?.data)) {
+        for (const cand of item.value.data) {
+          lrclibCandidates.push({ ...cand, _source: 'LRCLIB', _providerBonus: 0.04 });
         }
       }
-    } catch (e) {}
-
-    // ── Stage 2: LRCLIB structured search with track_name + artist_name params ─
-    if (cleanArtist) {
-      try {
-        const searchUrl = `https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`;
-        const sRes = await axios.get(searchUrl, {
-          headers: { 'User-Agent': 'SyncStream/1.0 (https://github.com/abhiAbhayj/SyncStream)' },
-          timeout: 5000
-        });
-
-        const best = pickBestLyricsCandidate(sRes.data, cleanTitle, cleanArtist, targetDurationSec);
-        if (best) return res.json(buildLyricsResponse(best));
-      } catch (e) {}
     }
 
-    // ── Stage 3: LRCLIB free-text search "cleanTitle cleanArtist" ─────────────
-    try {
-      const q = cleanArtist ? `${cleanTitle} ${cleanArtist}` : cleanTitle;
-      const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(q)}`;
-      const sRes = await axios.get(searchUrl, {
-        headers: { 'User-Agent': 'SyncStream/1.0' },
-        timeout: 5000
-      });
+    const netEaseCandidates =
+      netEaseSettled.status === 'fulfilled' && Array.isArray(netEaseSettled.value)
+        ? netEaseSettled.value
+        : [];
 
-      const best = pickBestLyricsCandidate(sRes.data, cleanTitle, cleanArtist, targetDurationSec);
-      if (best) return res.json(buildLyricsResponse(best));
-    } catch (e) {}
+    const bestMatch = pickBestLyricsCandidate(
+      [...lrclibCandidates, ...netEaseCandidates, ...plainFallbackPool],
+      cleanTitle,
+      effectiveTargetArtists,
+      targetDurationSec,
+      toEnglishText
+    );
 
-    // ── Stage 4: LRCLIB free-text search with cleanTitle only ─────────────────
-    if (cleanArtist) {
-      try {
-        const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTitle)}`;
-        const sRes = await axios.get(searchUrl, {
-          headers: { 'User-Agent': 'SyncStream/1.0' },
-          timeout: 5000
-        });
-
-        // For title-only search, require higher title similarity since no artist filter
-        const best = pickBestLyricsCandidate(sRes.data, cleanTitle, cleanArtist, targetDurationSec);
-        if (best) return res.json(buildLyricsResponse(best));
-      } catch (e) {}
+    if (bestMatch) {
+      const payload = buildLyricsResponse(bestMatch);
+      if (payload.synced) {
+        setLyricsCache(cacheKey, payload, true);
+        return res.json(payload);
+      }
+      // Keep verified plain match in case JioSaavn / LyricsOVH also lack synced timestamps
+      plainFallbackPool.push(bestMatch);
     }
 
-    // ── Stage 5: Fallback to JioSaavn native (plain) lyrics if songId provided ─
-    if (songId) {
-      try {
-        const jioLyrUrl = `${JIOSAAVN_BASE}?__call=lyrics.getLyrics&_format=json&_marker=0&api_version=4&ctx=web6dot0&lyrics_id=${songId}`;
-        const jioRes = await axios.get(jioLyrUrl, {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-          timeout: 4500
-        });
+    // ── Stage 3: Verified Plain Lyrics Fallbacks (only when no synced LRC exists) ─
+    if (plainFallbackPool.length > 0) {
+      const bestPlain = pickBestLyricsCandidate(
+        plainFallbackPool,
+        cleanTitle,
+        effectiveTargetArtists,
+        targetDurationSec,
+        toEnglishText
+      );
+      if (bestPlain && bestPlain.plainLyrics) {
+        const payload = {
+          has_lyrics: true,
+          synced: false,
+          syncedLyrics: [],
+          plainLyrics: toEnglishText(bestPlain.plainLyrics),
+          source: bestPlain._source || 'LRCLIB'
+        };
+        setLyricsCache(cacheKey, payload, true);
+        return res.json(payload);
+      }
+    }
 
-        if (jioRes.data?.lyrics) {
-          const rawPlain = jioRes.data.lyrics.replace(/<br\s*[\/]?>/gi, '\n');
-          return res.json({
-            has_lyrics: true,
-            synced: false,
-            syncedLyrics: [],
-            plainLyrics: toEnglishText(rawPlain),
-            source: 'JioSaavn'
-          });
-        }
-      } catch (e) {}
+    // Parallel fallback to JioSaavn native plain lyrics and Lyrics.ovh
+    const isJioSaavnId = songId && !String(songId).startsWith('yt_') && !String(songId).startsWith('it_');
+    const [jioSettled, ovhSettled] = await Promise.allSettled([
+      isJioSaavnId
+        ? axios.get(
+            `${JIOSAAVN_BASE}?__call=lyrics.getLyrics&_format=json&_marker=0&api_version=4&ctx=web6dot0&lyrics_id=${songId}`,
+            { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 3500 }
+          )
+        : Promise.resolve(null),
+      searchArtist
+        ? axios.get(
+            `https://api.lyrics.ovh/v1/${encodeURIComponent(searchArtist)}/${encodeURIComponent(cleanTitle)}`,
+            { timeout: 3000 }
+          )
+        : Promise.resolve(null)
+    ]);
+
+    if (jioSettled.status === 'fulfilled' && jioSettled.value?.data?.lyrics) {
+      const rawPlain = jioSettled.value.data.lyrics.replace(/<br\s*[\/]?>/gi, '\n').trim();
+      if (rawPlain) {
+        const payload = {
+          has_lyrics: true,
+          synced: false,
+          syncedLyrics: [],
+          plainLyrics: toEnglishText(rawPlain),
+          source: 'JioSaavn'
+        };
+        setLyricsCache(cacheKey, payload, true);
+        return res.json(payload);
+      }
+    }
+
+    if (ovhSettled.status === 'fulfilled' && ovhSettled.value?.data?.lyrics) {
+      const rawOvh = String(ovhSettled.value.data.lyrics).trim();
+      if (rawOvh.length > 20) {
+        const payload = {
+          has_lyrics: true,
+          synced: false,
+          syncedLyrics: [],
+          plainLyrics: toEnglishText(rawOvh),
+          source: 'Lyrics.ovh'
+        };
+        setLyricsCache(cacheKey, payload, true);
+        return res.json(payload);
+      }
     }
 
     // ── No confident match found — return empty rather than wrong lyrics ───────
-    res.json({
+    const missPayload = {
       has_lyrics: false,
       synced: false,
       syncedLyrics: [],
       plainLyrics: 'No synchronized or plain lyrics were found for this track. Enjoy the music!',
       source: null
-    });
+    };
+    setLyricsCache(cacheKey, missPayload, false);
+    res.json(missPayload);
   } catch (err) {
     console.error('[Music Controller Lyrics Error]:', err.message);
     res.status(500).json({ error: 'Failed to retrieve lyrics' });

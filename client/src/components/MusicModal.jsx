@@ -125,6 +125,7 @@ export default function MusicModal() {
   const [rippleTrigger, setRippleTrigger] = useState(0);
   const [seekFlashIdx, setSeekFlashIdx] = useState(null);
   const [tappedPlainIdx, setTappedPlainIdx] = useState(null);
+  const [syncOffset, setSyncOffset] = useState(0);
 
   const [lyricsData, setLyricsData] = useState({
     loading: false,
@@ -137,6 +138,8 @@ export default function MusicModal() {
 
   const scrubberRef = useRef(null);
   const lyricsContainerRef = useRef(null);
+  const lyricsReqSeqRef = useRef(0);
+  const lastLyricsMetaRef = useRef({ id: null, durSent: 0, synced: false });
   const spectrumCanvasRef = useRef(null);
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
@@ -224,9 +227,24 @@ export default function MusicModal() {
     };
   }, [isExpanded, modalTab, currentTrack?.id]);
 
-  // Function to fetch lyrics
-  const fetchLyrics = useCallback(async (track) => {
+  // Function to fetch verified live or plain lyrics
+  const fetchLyrics = useCallback(async (track, { resolvedDuration = 0, forceRefresh = false } = {}) => {
     if (!track || !track.title) return;
+
+    const reqSeq = ++lyricsReqSeqRef.current;
+    const rawArtistParam =
+      track.artist ||
+      track.primary_artists ||
+      track.singers ||
+      track.subtitle ||
+      '';
+    const effectiveDur = Math.round(Number(track.duration) || Number(resolvedDuration) || 0);
+
+    lastLyricsMetaRef.current = {
+      id: track.id,
+      durSent: effectiveDur,
+      synced: false
+    };
 
     setLyricsData({
       loading: true,
@@ -240,23 +258,35 @@ export default function MusicModal() {
     try {
       const res = await axios.get('/api/music/lyrics', {
         params: {
-          title: track.title,
-          artist: track.artist || '',
-          duration: track.duration || 0,
-          songId: track.id || ''
+          title: cleanText(track.title),
+          artist: cleanText(rawArtistParam),
+          duration: effectiveDur,
+          album: track.album || '',
+          songId: track.id || '',
+          ...(forceRefresh ? { refresh: '1' } : {})
         },
-        timeout: 8000
+        timeout: 15000
       });
+
+      if (reqSeq !== lyricsReqSeqRef.current) return;
+
+      const isSynced = Boolean(res.data?.synced && res.data?.syncedLyrics?.length);
+      lastLyricsMetaRef.current = {
+        id: track.id,
+        durSent: effectiveDur,
+        synced: isSynced
+      };
 
       setLyricsData({
         loading: false,
         has_lyrics: res.data?.has_lyrics || false,
-        synced: res.data?.synced || false,
+        synced: isSynced,
         syncedLyrics: res.data?.syncedLyrics || [],
         plainLyrics: res.data?.plainLyrics || '',
         source: res.data?.source || null
       });
     } catch (err) {
+      if (reqSeq !== lyricsReqSeqRef.current) return;
       setLyricsData({
         loading: false,
         has_lyrics: false,
@@ -268,21 +298,44 @@ export default function MusicModal() {
     }
   }, []);
 
-  // Fetch lyrics whenever currentTrack changes or when modal is expanded
+  // Reset sync offset and fetch lyrics whenever currentTrack changes or modal opens
   useEffect(() => {
+    setSyncOffset(0);
     if (isExpanded && currentTrack) {
-      fetchLyrics(currentTrack);
+      fetchLyrics(currentTrack, { resolvedDuration: duration });
     }
   }, [currentTrack?.id, isExpanded, fetchLyrics]);
 
-  // Determine active lyric line index
-  const activeLyricIndex = (lyricsData?.syncedLyrics || []).findIndex((line, i) => {
-    const nextLine = lyricsData.syncedLyrics[i + 1];
-    if (nextLine) {
-      return currentTime >= line.time && currentTime < nextLine.time;
+  // If initial lookup ran while duration was still 0 and returned unsynced, retry once real duration resolves
+  useEffect(() => {
+    if (
+      isExpanded &&
+      currentTrack &&
+      duration > 0 &&
+      !lyricsData.loading &&
+      !lyricsData.synced &&
+      lastLyricsMetaRef.current.id === currentTrack.id &&
+      lastLyricsMetaRef.current.durSent === 0
+    ) {
+      fetchLyrics(currentTrack, { resolvedDuration: duration });
     }
-    return currentTime >= line.time;
-  });
+  }, [duration, isExpanded, currentTrack, lyricsData.loading, lyricsData.synced, fetchLyrics]);
+
+  // Determine active lyric line index (handles equal timestamps and optional user sync offset)
+  const effectiveLyricTime = Math.max(0, currentTime + syncOffset);
+  const activeLyricIndex = (() => {
+    const lines = lyricsData?.syncedLyrics || [];
+    if (!lines.length) return -1;
+    let active = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (effectiveLyricTime >= lines[i].time) {
+        active = i;
+      } else {
+        break;
+      }
+    }
+    return active;
+  })();
 
   // Auto-scroll active lyric ONLY inside the lyrics container so mobile header never shifts out of viewport
   useEffect(() => {
@@ -748,12 +801,40 @@ export default function MusicModal() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {lyricsData.synced ? (
-                  <span className="text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-accentCyan/20 text-accentCyan border border-accentCyan/40 font-mono shadow-md flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-accentCyan" />
-                    <span>Live Synced</span>
-                  </span>
+                  <>
+                    <div className="hidden sm:flex items-center gap-0.5 bg-white/10 border border-white/15 rounded-full px-1.5 py-0.5 text-[10px] font-mono text-gray-200">
+                      <button
+                        type="button"
+                        onClick={() => setSyncOffset((o) => Math.round((o - 0.5) * 10) / 10)}
+                        className="px-1 hover:text-accentCyan font-bold"
+                        title="Delay lyrics (-0.5s)"
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSyncOffset(0)}
+                        className="px-1 text-[9.5px] text-accentCyan font-bold"
+                        title="Reset sync offset"
+                      >
+                        {syncOffset === 0 ? 'Sync' : `${syncOffset > 0 ? '+' : ''}${syncOffset}s`}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSyncOffset((o) => Math.round((o + 0.5) * 10) / 10)}
+                        className="px-1 hover:text-accentCyan font-bold"
+                        title="Advance lyrics (+0.5s)"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <span className="text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-accentCyan/20 text-accentCyan border border-accentCyan/40 font-mono shadow-md flex items-center gap-1">
+                      <Sparkles className="w-3 h-3 text-accentCyan" />
+                      <span>Live Synced</span>
+                    </span>
+                  </>
                 ) : lyricsData.has_lyrics ? (
                   <span className="text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-accentPurple/20 text-accentPurple border border-accentPurple/40 font-mono shadow-md">
                     Plain Lyrics
@@ -762,7 +843,7 @@ export default function MusicModal() {
 
                 <button
                   type="button"
-                  onClick={() => fetchLyrics(currentTrack)}
+                  onClick={() => fetchLyrics(currentTrack, { resolvedDuration: duration, forceRefresh: true })}
                   className="p-1.5 rounded-lg text-gray-400 hover:text-accentCyan hover:bg-white/10 transition"
                   title="Reload Lyrics"
                 >
@@ -792,7 +873,7 @@ export default function MusicModal() {
                       key={`lyric-${idx}`}
                       onClick={() => {
                         setSeekFlashIdx(idx);
-                        seek(line.time);
+                        seek(Math.max(0, line.time - syncOffset));
                         setTimeout(() => setSeekFlashIdx((cur) => (cur === idx ? null : cur)), 500);
                       }}
                       className={`relative overflow-hidden text-center sm:text-left transition-all duration-300 cursor-pointer rounded-xl px-3 py-2 sm:py-2.5 select-none ${

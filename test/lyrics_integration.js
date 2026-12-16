@@ -1,119 +1,20 @@
 /**
- * Integration test: Verifies that the new cleanLyricsTitle + scoring logic
- * resolves correct lyrics for various tricky songs.
+ * Integration test: Verifies shared lyricsMatcher cleaning, multi-artist matching,
+ * multi-tag LRC parsing, synced-first ranking, and strict anti-wrong-song guards.
  *
  * Run from: c:\xampp\htdocs\SyncStream
- *   node --input-type=module < test/lyrics_integration.js
+ *   node test/lyrics_integration.js
  */
 
-// ── Inline helpers (duplicated from musicController for standalone testing) ────
-
-const cleanLyricsTitle = (rawTitle, knownArtist) => {
-  if (!rawTitle) return { cleanTitle: '', embeddedArtist: null };
-  let title = rawTitle.trim();
-  let embeddedArtist = null;
-
-  title = title.replace(/\s*\|.*$/g, '').trim();
-
-  const hyphenMatch = title.match(/^([^([\-]{2,60}?)\s+-\s+(.+)$/);
-  if (hyphenMatch) {
-    const lhs = hyphenMatch[1].trim();
-    const rhs = hyphenMatch[2].trim();
-    const lhsLower = lhs.toLowerCase();
-    const isSeriesPrefix = /^(from\s*opening|theme\s*song|ost|intro|opening|ending|insert\s*song)\b/.test(lhsLower);
-    if (!isSeriesPrefix) {
-      const artistMatchesLhs = knownArtist
-        ? (lhsLower.includes(knownArtist.toLowerCase().split(',')[0].trim().toLowerCase()) ||
-           knownArtist.toLowerCase().includes(lhsLower))
-        : false;
-
-      if (artistMatchesLhs) {
-        embeddedArtist = lhs;
-        title = rhs;
-      } else if (!knownArtist) {
-        const lhsWords = lhs.trim().split(/\s+/);
-        const rhsHasArtistSeriesPattern = /^[\w\s]{1,30}\s*[\(\[][^\)\]]{3,}[\)\]]/.test(rhs);
-        if (lhsWords.length <= 3 && !/[\(\[]/.test(lhs) && !rhsHasArtistSeriesPattern) {
-          embeddedArtist = lhs;
-          title = rhs;
-        }
-      }
-    }
-  }
-
-  title = title
-    .replace(/\s*[\(\[]\s*(?:from\s+[""]?[^""\)\]]*[""]?|theme\s+from[^)\]]*|original\s+(?:television\s+)?soundtrack[^)\]]*|ost[^)\]]*|mgm\s*series[^)\]]*|tv\s*series[^)\]]*)\s*[\)\]]/gi, '')
-    .replace(/\s*-\s*(?:from\s+the\s+(?:original\s+)?(?:television|tv)\s*series[^\n]*|from\s+the\s+film[^\n]*|theme\s+from[^\n]*)/gi, '')
-    .trim();
-
-  title = title
-    .replace(/\s*[\(\[]\s*(?:official\s*(?:music\s*)?(?:lyric\s*)?video|audio(?:\s*song)?|hd|4k|full\s*song|visualizer|remastered(?:\s+\d{4})?|lyrics?|lyrical|feat\.?[^)\]]*|ft\.?[^)\]]*|with\s+[^)\]]*|remix[^)\]]*|live[^)\]]*)\s*[\)\]]/gi, '')
-    .replace(/\s*-\s*(?:official\s*(?:music\s*)?video|official\s*audio|lyrics?\s*video|hd|4k|visualizer)\s*$/gi, '')
-    .trim();
-
-  title = title
-    .replace(/\b(lyrical|official video|music video|full song|visualizer|audio song)\b/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-
-  return { cleanTitle: title || rawTitle.trim(), embeddedArtist };
-};
-
-const cleanLyricsArtist = (rawArtist) => {
-  if (!rawArtist) return '';
-  return rawArtist
-    .split(',')[0].split('&')[0].split('/')[0]
-    .replace(/\s*-\s*topic\s*$/i, '')
-    .replace(/\s*official\s*$/i, '')
-    .replace(/\s*vevo\s*$/i, '')
-    .replace(/\s*(?:records|music|tv|channel|audio|lyrics)\s*$/gi, '')
-    .trim();
-};
-
-const tokenSimilarity = (a, b) => {
-  if (!a || !b) return 0;
-  const norm = (s) => s.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const setA = new Set(norm(a).split(' ').filter(Boolean));
-  const setB = new Set(norm(b).split(' ').filter(Boolean));
-  if (!setA.size || !setB.size) return 0;
-  let inter = 0;
-  for (const t of setA) { if (setB.has(t)) inter++; }
-  const union = new Set([...setA, ...setB]).size;
-  return inter / union;
-};
-
-const scoreLyricsCandidate = (candidate, targetTitle, targetArtist, targetDurationSec) => {
-  const candTitle = candidate.trackName || '';
-  const candArtist = candidate.artistName || '';
-  const candDuration = Number(candidate.duration) || 0;
-  const titleSim = tokenSimilarity(candTitle, targetTitle);
-  const artistSim = targetArtist ? tokenSimilarity(candArtist, targetArtist) : 0.5;
-  const durDelta = targetDurationSec > 0 && candDuration > 0 ? Math.abs(candDuration - targetDurationSec) : 999;
-
-  if (titleSim < 0.25) return -1;
-  if (targetArtist && artistSim < 0.1 && candArtist) return -1;
-  if (targetDurationSec > 0 && candDuration > 0 && durDelta > 30) return -1;
-
-  const durScore = durDelta < 999 ? Math.max(0, 1 - durDelta / 30) : 0.5;
-  return titleSim * 0.55 + artistSim * 0.30 + durScore * 0.15;
-};
-
-const pickBestLyricsCandidate = (candidates, targetTitle, targetArtist, targetDurationSec) => {
-  if (!Array.isArray(candidates) || candidates.length === 0) return null;
-  let best = null;
-  let bestScore = 0.30;
-  for (const cand of candidates) {
-    if (!cand.syncedLyrics && !cand.plainLyrics) continue;
-    const score = scoreLyricsCandidate(cand, targetTitle, targetArtist, targetDurationSec);
-    if (score > bestScore) {
-      best = cand;
-      bestScore = score;
-    }
-  }
-  return best;
-};
-
-// ── Test cases ────────────────────────────────────────────────────────────────
+import {
+  parseDurationSecondsInput,
+  extractArtistList,
+  cleanLyricsTitle,
+  cleanLyricsArtist,
+  scoreLyricsCandidate,
+  pickBestLyricsCandidate,
+  parseSyncedLyrics
+} from '../server/utils/lyricsMatcher.js';
 
 const testTitles = [
   {
@@ -133,12 +34,12 @@ const testTitles = [
   {
     desc: 'JioSaavn movie song with soundtrack tag',
     rawTitle: 'Kesariya (From "Brahmastra")',
-    rawArtist: 'Arijit Singh',
+    rawArtist: 'Pritam, Arijit Singh, Amitabh Bhattacharya',
     expectedTitle: 'Kesariya',
-    expectedArtist: 'Arijit Singh'
+    expectedArtist: 'Pritam'
   },
   {
-    desc: 'Anime OP with channel suffix',
+    desc: 'Anime OP with channel suffix and inverted Title - Artist',
     rawTitle: 'Gurenge - LiSA (Demon Slayer OP) [Official Lyric Video]',
     rawArtist: 'LiSA - Topic',
     expectedTitle: 'Gurenge',
@@ -164,6 +65,27 @@ const testTitles = [
     rawArtist: 'Eagles',
     expectedTitle: 'Hotel California',
     expectedArtist: 'Eagles'
+  },
+  {
+    desc: 'YouTube record label channel with multi-singer title',
+    rawTitle: 'Rito Riba, Siddhant Kaushal - Dilruba Dilnasheen',
+    rawArtist: 'Sony Music India',
+    expectedTitle: 'Dilruba Dilnasheen',
+    expectedArtist: 'Rito Riba'
+  },
+  {
+    desc: 'YouTube Anime OP uploaded by Aniplex USA',
+    rawTitle: 'LiSA - Gurenge (Demon Slayer OP)',
+    rawArtist: 'Aniplex USA',
+    expectedTitle: 'Gurenge',
+    expectedArtist: 'LiSA'
+  },
+  {
+    desc: 'Movie track keeping authentic "- KING Version" subtitle',
+    rawTitle: 'Daddy Cool - KING Version (From "KING")',
+    rawArtist: 'Sachin-Jigar, Boney M., Arijit Singh',
+    expectedTitle: 'Daddy Cool - KING Version',
+    expectedArtist: 'Sachin-Jigar'
   }
 ];
 
@@ -172,49 +94,161 @@ let passed = 0;
 let failed = 0;
 
 for (const tc of testTitles) {
-  const rawCleanArtist = cleanLyricsArtist(tc.rawArtist || '');
-  const { cleanTitle, embeddedArtist } = cleanLyricsTitle(tc.rawTitle, rawCleanArtist);
-  const cleanArtist = rawCleanArtist || embeddedArtist || '';
+  const artistInfo = extractArtistList(tc.rawArtist || '');
+  const { cleanTitle, embeddedArtists } = cleanLyricsTitle(tc.rawTitle, artistInfo.allArtists);
+  const resolvedArtists =
+    !artistInfo.isLabelOnly && artistInfo.allArtists.length > 0
+      ? artistInfo.allArtists
+      : embeddedArtists;
+  const cleanArtist = resolvedArtists[0] || '';
 
   const titleOk = cleanTitle.toLowerCase().includes(tc.expectedTitle.toLowerCase());
-  const artistOk = tc.expectedArtist === '' ? true : cleanArtist.toLowerCase().includes(tc.expectedArtist.toLowerCase());
+  const artistOk = tc.expectedArtist === ''
+    ? resolvedArtists.length === 0
+    : cleanArtist.toLowerCase().includes(tc.expectedArtist.toLowerCase());
 
-  const status = titleOk && artistOk ? '✅ PASS' : '❌ FAIL';
-  if (titleOk && artistOk) passed++; else failed++;
-
-  console.log(`${status} | ${tc.desc}`);
-  if (!titleOk) console.log(`    Title expected to contain: "${tc.expectedTitle}", got: "${cleanTitle}"`);
-  if (!artistOk) console.log(`    Artist expected to contain: "${tc.expectedArtist}", got: "${cleanArtist}"`);
-  console.log(`    cleaned: title="${cleanTitle}", artist="${cleanArtist}"`);
+  if (titleOk && artistOk) {
+    passed++;
+    console.log(`✅ PASS | ${tc.desc}`);
+  } else {
+    failed++;
+    console.log(`❌ FAIL | ${tc.desc}`);
+    if (!titleOk) console.log(`    Title expected to contain "${tc.expectedTitle}", got "${cleanTitle}"`);
+    if (!artistOk) console.log(`    Artist expected "${tc.expectedArtist}", got "${cleanArtist}"`);
+  }
+  console.log(`    cleaned: title="${cleanTitle}", artists=${JSON.stringify(resolvedArtists)}`);
 }
 
-console.log(`\n=== SCORING TESTS ===\n`);
+console.log('\n=== DURATION & MULTI-TAG LRC PARSER TESTS ===\n');
 
-// Simulate what LRCLIB would return for "Que Sera Sera"
-const mockLrcResults = [
-  { trackName: 'José Feliciano Que será', artistName: 'José Feliciano', duration: 212, syncedLyrics: '[00:00.00]Pueblo mío', plainLyrics: 'Pueblo mío' },
-  { trackName: 'Que sera sera', artistName: 'fhána', duration: 300, syncedLyrics: '[00:00.00]Some anime line', plainLyrics: 'Some anime' },
-  { trackName: 'Que Sera Sera', artistName: 'Pixies', duration: 180, syncedLyrics: '[00:00.00]When I was just a little boy', plainLyrics: 'When I was just a little boy' },
-  { trackName: 'Que Sera Sera', artistName: 'Doris Day', duration: 179, syncedLyrics: '[00:00.00]When I was just a little girl', plainLyrics: 'When I was just a little girl' }
+const durTests = [
+  ['3:24', 204],
+  ['01:02:05', 3725],
+  [215000, 215],
+  ['262', 262]
 ];
-
-const targetTitle = 'Que Sera Sera';
-const targetArtist = 'Pixies';
-const targetDuration = 180;
-
-console.log('Scoring candidates for "Que Sera Sera" by Pixies (duration 180s):');
-for (const cand of mockLrcResults) {
-  const score = scoreLyricsCandidate(cand, targetTitle, targetArtist, targetDuration);
-  console.log(`  score=${score.toFixed(3)} | "${cand.trackName}" by ${cand.artistName} (${cand.duration}s)`);
+let durOk = true;
+for (const [input, expected] of durTests) {
+  const actual = parseDurationSecondsInput(input);
+  if (actual !== expected) {
+    durOk = false;
+    console.log(`❌ FAIL duration(${input}): expected ${expected}, got ${actual}`);
+  }
+}
+if (durOk) {
+  passed++;
+  console.log('✅ PASS | parseDurationSecondsInput handles MM:SS, HH:MM:SS, ms, and numeric strings');
+} else {
+  failed++;
 }
 
-const best = pickBestLyricsCandidate(mockLrcResults, targetTitle, targetArtist, targetDuration);
-if (best) {
-  console.log(`\n✅ PASS: Best pick = "${best.trackName}" by ${best.artistName} (expected: Pixies)`);
-  if (best.artistName === 'Pixies') passed++; else { failed++; console.log('  ❌ FAIL: Expected Pixies, got ' + best.artistName); }
+const sampleMultiLrc = [
+  '[offset:500]',
+  '[ti:Test Song]',
+  '[00:05.00] 作词 : Producer Name',
+  '[00:45.10][01:32.50]We will rock you <00:46.20>tonight',
+  '[00:12:40]Opening verse line'
+].join('\n');
+const parsedLines = parseSyncedLyrics(sampleMultiLrc);
+const expectedTimes = [11.9, 44.6, 92.0];
+const lrcParserOk =
+  parsedLines.length === 3 &&
+  expectedTimes.every((t, idx) => Math.abs(parsedLines[idx].time - t) < 0.05) &&
+  parsedLines[1].text === 'We will rock you tonight' &&
+  parsedLines[2].text === 'We will rock you tonight';
+if (lrcParserOk) {
+  passed++;
+  console.log('✅ PASS | parseSyncedLyrics parses multi-tags, colon ms, offset, inline word tags, and skips CJK credits');
 } else {
-  console.log('\n❌ FAIL: No candidate selected');
   failed++;
+  console.log('❌ FAIL | parseSyncedLyrics output mismatch:', parsedLines);
+}
+
+console.log('\n=== SCORING & ACCURACY GUARD TESTS ===\n');
+
+// Test A: Exact Pixies match vs José Feliciano, fhána, Doris Day
+const mockLrcResults = [
+  { trackName: 'José Feliciano Que será', artistName: 'José Feliciano', duration: 212, syncedLyrics: '[00:00.00]Pueblo\n[00:04.00]mío', plainLyrics: 'Pueblo mío' },
+  { trackName: 'Que sera sera', artistName: 'fhána', duration: 300, syncedLyrics: '[00:00.00]Some\n[00:04.00]anime', plainLyrics: 'Some anime' },
+  { trackName: 'Que Sera Sera', artistName: 'Pixies', duration: 180, syncedLyrics: '[00:00.00]When I was just a little boy\n[00:04.00]I asked my mother', plainLyrics: 'When I was just a little boy' },
+  { trackName: 'Que Sera Sera', artistName: 'Doris Day', duration: 179, syncedLyrics: '[00:00.00]When I was just a little girl\n[00:04.00]I asked my mother', plainLyrics: 'When I was just a little girl' }
+];
+const bestPixies = pickBestLyricsCandidate(mockLrcResults, 'Que Sera Sera', ['Pixies'], 180);
+if (bestPixies && bestPixies.artistName === 'Pixies') {
+  passed++;
+  console.log('✅ PASS | Best pick = "Que Sera Sera" by Pixies (rejects Doris Day & wrong artists)');
+} else {
+  failed++;
+  console.log('❌ FAIL | Expected Pixies, got:', bestPixies?.artistName);
+}
+
+// Test B: Multi-artist matching (lyricist listed 1st by JioSaavn, lead singer listed in LRCLIB) + synced beats plain
+const gehraCandidates = [
+  {
+    trackName: 'Gehra Hua',
+    artistName: 'Sanjeet Kumar',
+    duration: 192,
+    syncedLyrics: '[00:10.00]Wrong cover\n[00:20.00]Line two',
+    plainLyrics: 'Wrong cover'
+  },
+  {
+    trackName: 'Gehra Hua (From "Dhurandhar")',
+    artistName: 'Shashwat Sachdev, Arijit Singh, Irshad Kamil',
+    duration: 362,
+    syncedLyrics: null,
+    plainLyrics: 'Plain only text here that is long enough to qualify as fallback plain lyrics text'
+  },
+  {
+    trackName: 'Gehra Hua (From "Dhurandhar")',
+    artistName: 'Shashwat Sachdev',
+    duration: 362,
+    syncedLyrics: '[00:12.00]First synced line\n[00:18.00]Second synced line\n[00:24.00]Third synced line',
+    plainLyrics: 'First synced line\nSecond synced line\nThird synced line'
+  }
+];
+const bestGehra = pickBestLyricsCandidate(
+  gehraCandidates,
+  'Gehra Hua',
+  ['Irshad Kamil', 'Arijit Singh', 'Shashwat Sachdev', 'Armaan Khan'],
+  362
+);
+if (bestGehra && bestGehra.artistName === 'Shashwat Sachdev' && bestGehra._parsedSynced?.length === 3) {
+  passed++;
+  console.log('✅ PASS | Multi-artist sync-first match picks Shashwat Sachdev synced LRC over plain & rejects wrong cover');
+} else {
+  failed++;
+  console.log('❌ FAIL | Expected Shashwat Sachdev synced LRC, got:', bestGehra);
+}
+
+// Test C: Wrong-song guard MUST reject Mohit Chauhan (253s) when searching Tanishk Bagchi's Saiyaara (370s)
+const wrongSaiyaara = {
+  trackName: 'Saiyaara',
+  artistName: 'Mohit Chauhan',
+  duration: 253,
+  syncedLyrics: '[00:10.00]Saiyaara main saiyaara\n[00:20.00]Wrong movie song',
+  plainLyrics: 'Saiyaara main saiyaara'
+};
+const rejectScore = scoreLyricsCandidate(
+  wrongSaiyaara,
+  'Saiyaara',
+  ['Tanishk Bagchi', 'Faheem Abdullah', 'Arslan Nizami'],
+  370
+);
+if (rejectScore === -1) {
+  passed++;
+  console.log('✅ PASS | Strictly rejects different song sharing identical title ("Saiyaara" Mohit Chauhan vs Tanishk Bagchi)');
+} else {
+  failed++;
+  console.log('❌ FAIL | Wrong Saiyaara should return -1, got:', rejectScore);
+}
+
+// Sanity check backwards-compatible cleanLyricsArtist export
+if (cleanLyricsArtist('Pritam, Arijit Singh') === 'Pritam') {
+  passed++;
+  console.log('✅ PASS | cleanLyricsArtist preserves backward-compatible primary artist extraction');
+} else {
+  failed++;
+  console.log('❌ FAIL | cleanLyricsArtist returned:', cleanLyricsArtist('Pritam, Arijit Singh'));
 }
 
 console.log(`\n=== RESULTS: ${passed} passed, ${failed} failed ===`);
