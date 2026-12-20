@@ -11,7 +11,10 @@ import {
   MANGA_LANGUAGE_LABELS,
   resolveVerifiedMangaDexId,
   resolveMangaChaptersDirectory,
-  resolveChapterPages
+  resolveChapterPages,
+  fetchMangaPillChapters,
+  fetchMangaKatanaChapters,
+  fetchProxiedMangaImage
 } from '../server/utils/mangaChapters.js';
 import {
   getMangaReadHistory,
@@ -149,19 +152,99 @@ await runCheck('One Piece resolves English AND switches to other/raw MangaDex la
   console.log(`  One Piece: ${enRes.chapters.length} EN (${enRes.source}) + ${altRes.chapters.length} ${altLangObj.code} (${altRes.source})`);
 });
 
-await runCheck('resolveChapterPages returns valid pages for WeebCentral and fast data-saver + HQ for MangaDex', async () => {
+let sampleDressUpChapterId = null;
+
+await runCheck('My Dress-Up Darling (MangaDex UUID without altTitle) resolves >= 100 EN chapters & pages', async () => {
+  const res = await resolveMangaChaptersDirectory({
+    id: 'aa6c76f7-5f5f-46b6-a800-911145f81b9b',
+    lang: 'en',
+    title: 'My Dress-Up Darling'
+  });
+
+  assert.ok(res.chapters.length >= 100, `Expected >= 100 EN chapters, got ${res.chapters.length}`);
+  assert.ok(res.source, 'Expected activeSource to be set');
+  sampleDressUpChapterId = res.chapters[0].id;
+  console.log(`  My Dress-Up Darling: ${res.chapters.length} EN chapters (${res.source})`);
+});
+
+await runCheck('Lookism bypasses 25-chapter partial MangaDex feed to resolve full EN list (>= 300)', async () => {
+  const res = await resolveMangaChaptersDirectory({
+    id: '596191eb-69ee-4401-983e-cc07e277fa17',
+    lang: 'en',
+    title: 'Lookism'
+  });
+
+  assert.ok(res.chapters.length >= 300, `Expected >= 300 EN chapters, got ${res.chapters.length}`);
+  console.log(`  Lookism: ${res.chapters.length} EN chapters (${res.source})`);
+});
+
+await runCheck('Chainsaw Man bypasses 97-chapter partial MangaDex feed to resolve full EN list (>= 150)', async () => {
+  const res = await resolveMangaChaptersDirectory({
+    id: 'a77742b1-befd-49a4-bff5-1ad4e6b0ef7b',
+    lang: 'en',
+    title: 'Chainsaw Man'
+  });
+
+  assert.ok(res.chapters.length >= 150, `Expected >= 150 EN chapters, got ${res.chapters.length}`);
+  console.log(`  Chainsaw Man: ${res.chapters.length} EN chapters (${res.source})`);
+});
+
+await runCheck('Rent-A-Girlfriend resolves >= 150 EN chapters even from English-only title', async () => {
+  const res = await resolveMangaChaptersDirectory({
+    id: 'al_m_101343',
+    lang: 'en',
+    title: 'Rent-A-Girlfriend',
+    alId: 'al_m_101343'
+  });
+
+  assert.ok(res.chapters.length >= 150, `Expected >= 150 EN chapters, got ${res.chapters.length}`);
+  console.log(`  Rent-A-Girlfriend: ${res.chapters.length} EN chapters (${res.source})`);
+});
+
+await runCheck('resolveChapterPages & image proxy work across WeebCentral, MangaDex, MangaKatana/MangaPill and block SSRF', async () => {
   assert.ok(sampleWcChapterId, 'Expected a WeebCentral chapter ID from Solo Leveling');
   const wcPages = await resolveChapterPages(sampleWcChapterId);
   assert.ok(wcPages.pages.length >= 3, `Expected >= 3 WC pages, got ${wcPages.pages.length}`);
   assert.ok(wcPages.pages[0].startsWith('http'), 'Expected HTTPS WC image URL');
+
+  if (sampleDressUpChapterId) {
+    const duPages = await resolveChapterPages(sampleDressUpChapterId);
+    assert.ok(duPages.pages.length >= 3, `Expected >= 3 My Dress-Up Darling pages, got ${duPages.pages.length}`);
+    console.log(`  My Dress-Up Darling ch1 pages (${duPages.source}): ${duPages.pages.length}`);
+  }
+
+  // Test SSRF rejection on image proxy
+  await assert.rejects(
+    () => fetchProxiedMangaImage('http://127.0.0.1:5000/secret', 'mp'),
+    /Only HTTPS/i
+  );
+  await assert.rejects(
+    () => fetchProxiedMangaImage('https://evil.example.com/img.png', 'mp'),
+    /Untrusted image host/i
+  );
+
+  // Test MangaPill chapter + proxied CDN image stream explicitly
+  const mpList = await fetchMangaPillChapters(['My Dress-Up Darling']);
+  assert.ok(mpList.length >= 100, `Expected >= 100 MangaPill chapters, got ${mpList.length}`);
+  const mpPages = await resolveChapterPages(mpList[0].id);
+  assert.ok(mpPages.pages.length >= 5 && mpPages.pages[0].startsWith('/api/media/manga/image?'), 'Expected proxied MP page URLs');
+  const uParam = new URL(`http://localhost${mpPages.pages[0]}`).searchParams.get('u');
+  const imgData = await fetchProxiedMangaImage(uParam, 'mp');
+  assert.ok(imgData.buffer.length > 1000 && imgData.contentType.startsWith('image/'), 'Expected valid proxied image bytes');
+
+  // Test MangaKatana chapter + direct pages
+  const mkList = await fetchMangaKatanaChapters(['My Dress-Up Darling']);
+  if (mkList.length > 0) {
+    const mkPages = await resolveChapterPages(mkList[0].id);
+    assert.ok(mkPages.pages.length >= 5, `Expected >= 5 MangaKatana pages, got ${mkPages.pages.length}`);
+    console.log(`  Katana ch1 pages: ${mkPages.pages.length}, MangaPill proxied image: ${imgData.buffer.length} bytes (${imgData.contentType})`);
+  }
 
   if (sampleMdChapterId) {
     const mdPages = await resolveChapterPages(sampleMdChapterId);
     assert.ok(mdPages.pages.length >= 1, 'Expected >= 1 MangaDex fast page');
     assert.ok(mdPages.hqPages.length >= 1, 'Expected >= 1 MangaDex HQ page');
     console.log(`  Pages verified: WC=${wcPages.pages.length} imgs, MD=${mdPages.pages.length} fast / ${mdPages.hqPages.length} HQ`);
-  } else {
-    console.log(`  Pages verified: WC=${wcPages.pages.length} imgs`);
   }
 });
 

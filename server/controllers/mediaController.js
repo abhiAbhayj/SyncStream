@@ -19,7 +19,11 @@ import {
   enrichMediaQualityList
 } from '../utils/mediaQualityResolver.js';
 import { resolveAnimeTmdbMapping } from '../utils/animeTmdbMapper.js';
-import { resolveMangaChaptersDirectory, resolveChapterPages } from '../utils/mangaChapters.js';
+import {
+  resolveMangaChaptersDirectory,
+  resolveChapterPages,
+  fetchProxiedMangaImage
+} from '../utils/mangaChapters.js';
 
 dotenv.config();
 
@@ -2685,7 +2689,27 @@ export const getMediaDetail = async (req, res) => {
         const coverMap = await resolveMangaCovers([m]);
         const resolved = coverMap.get(m.id) || { poster_path: null, backdrop_path: null };
 
-        const title = m.attributes?.title?.en || Object.values(m.attributes?.title || {})[0] || 'Unknown Manga';
+        const title =
+          m.attributes?.title?.en ||
+          (m.attributes?.altTitles || []).find((t) => t?.en)?.en ||
+          Object.values(m.attributes?.title || {})[0] ||
+          'Unknown Manga';
+        const altTitleObjects = m.attributes?.altTitles || [];
+        const findAltLang = (langs) => {
+          for (const l of langs) {
+            if (m.attributes?.title?.[l]) return m.attributes.title[l];
+            for (const obj of altTitleObjects) {
+              if (obj?.[l]) return obj[l];
+            }
+          }
+          return '';
+        };
+        const romajiTitle = findAltLang(['ja-ro', 'ko-ro', 'zh-ro']);
+        const nativeTitle = findAltLang(['ja', 'ko', 'zh']);
+        const allAltTitles = [
+          ...Object.values(m.attributes?.title || {}),
+          ...altTitleObjects.flatMap((obj) => [obj?.en, obj?.['ja-ro'], obj?.['ko-ro'], obj?.ja, obj?.ko].filter(Boolean))
+        ].filter((v, idx, arr) => v && v !== title && arr.indexOf(v) === idx);
         const overview = m.attributes?.description?.en || 'No description available.';
 
         const mangaGenres = (m.attributes.tags || []).map(t => ({
@@ -2701,6 +2725,10 @@ export const getMediaDetail = async (req, res) => {
         details = {
           id: m.id,
           title,
+          romaji_title: romajiTitle || allAltTitles[0] || '',
+          native_title: nativeTitle || '',
+          alt_titles: allAltTitles.slice(0, 6),
+          anilist_id: m.attributes?.links?.al ? String(m.attributes.links.al) : null,
           overview,
           poster_path: resolved.poster_path,
           backdrop_path: resolved.backdrop_path,
@@ -2813,10 +2841,10 @@ export const getTvSeason = async (req, res) => {
   }
 };
 
-// 4. Multi-Language Manga Chapters Directory (English with WeebCentral backfill + Raw/Alt languages)
+// 4. Multi-Language Manga Chapters Directory (MangaDex + WeebCentral + MangaKatana + MangaPill)
 export const getMangaChapters = async (req, res) => {
   const { id } = req.params;
-  const { lang = 'en', title = '', altTitle = '', alId = '' } = req.query;
+  const { lang = 'en', title = '', altTitle = '', alId = '', extraTitles = '' } = req.query;
 
   try {
     const data = await resolveMangaChaptersDirectory({
@@ -2824,7 +2852,8 @@ export const getMangaChapters = async (req, res) => {
       lang,
       title,
       altTitle,
-      alId
+      alId,
+      extraTitles
     });
     res.json(data);
   } catch (error) {
@@ -2833,7 +2862,7 @@ export const getMangaChapters = async (req, res) => {
   }
 };
 
-// 5. Fast & HQ Chapter Pages Resolver (MangaDex DataSaver/HQ + WeebCentral)
+// 5. Fast & HQ Chapter Pages Resolver (MangaDex DataSaver/HQ + WeebCentral + MangaKatana + MangaPill)
 export const getMangaPages = async (req, res) => {
   const { chapterId } = req.params;
 
@@ -2843,6 +2872,21 @@ export const getMangaPages = async (req, res) => {
   } catch (error) {
     console.error('[Media Controller Manga Pages Error]:', error.message);
     res.status(500).json({ error: 'Failed to load chapter pages.' });
+  }
+};
+
+// 5b. Allowlisted image proxy for referer-restricted manga CDNs (e.g. MangaPill CDN)
+export const getMangaImageProxy = async (req, res) => {
+  const { u = '', p = 'mp' } = req.query;
+
+  try {
+    const { buffer, contentType } = await fetchProxiedMangaImage(String(u), String(p));
+    res.setHeader('Content-Type', contentType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(buffer);
+  } catch (error) {
+    const code = error.statusCode || 502;
+    res.status(code).json({ error: error.message || 'Failed to load manga page image.' });
   }
 };
 

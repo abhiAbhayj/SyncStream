@@ -2,7 +2,10 @@ import axios from 'axios';
 
 const MANGADEX_BASE = 'https://api.mangadex.org';
 const WEEBCENTRAL_BASE = 'https://weebcentral.com';
-const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const MANGAPILL_BASE = 'https://mangapill.com';
+const MANGAKATANA_BASE = 'https://mangakatana.com';
+const ALLMANGA_API = 'https://api.allanime.day/api';
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const MANGA_LANGUAGE_LABELS = {
@@ -31,11 +34,24 @@ export const MANGA_LANGUAGE_LABELS = {
 };
 
 // In-memory TTL caches so navigating chapters and switching back is instant
-const chaptersCache = new Map(); // `${id}|${lang}` -> { payload, expiresAt }
-const pagesCache = new Map();    // chapterId -> { payload, expiresAt }
-const wcSeriesCache = new Map(); // normTitle -> { wcId, slug, title, expiresAt }
+const chaptersCache = new Map();
+const pagesCache = new Map();
+const wcSeriesCache = new Map();
+const mpSeriesCache = new Map();
+const mkSeriesCache = new Map();
 const CHAPTERS_TTL_MS = 10 * 60 * 1000;
 const PAGES_TTL_MS = 12 * 60 * 1000;
+
+const ALLOWED_PROXY_DOMAINS = [
+  'readdetectiveconan.com',
+  'mangapill.com',
+  'mangakatana.com',
+  'weebcentral.com',
+  'planeptune.us',
+  'compsci88.com',
+  'lowee.us',
+  'mangadex.org'
+];
 
 const setBoundedCache = (cache, key, payload, ttlMs, maxSize = 200) => {
   if (cache.size >= maxSize) {
@@ -55,32 +71,6 @@ const normStr = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const buildWeebCentralSearchQueries = (titles = []) => {
-  const queries = [];
-  const pushUnique = (q) => {
-    const clean = String(q || '').replace(/\s+/g, ' ').trim();
-    if (clean.length >= 2 && !queries.some((x) => x.toLowerCase() === clean.toLowerCase())) {
-      queries.push(clean);
-    }
-  };
-
-  // Pass 1: Keep all caller-supplied titles first (e.g. "Omniscient Reader's Viewpoint", "Omniscient Reader")
-  for (const raw of titles) {
-    pushUnique(raw);
-  }
-  // Pass 2: Punctuation / apostrophe stripped variants for search engines like WeebCentral
-  for (const raw of titles) {
-    const t = String(raw || '').trim();
-    if (t.length < 2) continue;
-    const beforeColon = t.split(/[:(\[]/)[0].trim();
-    pushUnique(beforeColon.replace(/['’`]s\b/gi, '').replace(/['’`]/g, ''));
-    pushUnique(beforeColon.replace(/['’`]/g, ''));
-    const singularWords = beforeColon.replace(/['’`]s\b/gi, '').replace(/['’`]/g, '').split(/\s+/).filter(Boolean);
-    if (singularWords.length >= 3) pushUnique(singularWords.slice(0, 2).join(' '));
-  }
-  return queries;
-};
-
 const titleTokenScore = (a, b) => {
   const nA = normStr(a);
   const nB = normStr(b);
@@ -94,12 +84,81 @@ const titleTokenScore = (a, b) => {
   return union ? inter / union : 0;
 };
 
+const decodeHtmlEntities = (s) =>
+  String(s || '')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .trim();
+
+const isLatinLike = (s) => /[A-Za-z0-9]/.test(String(s || ''));
+
+const dedupeCleanTitles = (titles = []) => {
+  const out = [];
+  const seen = new Set();
+  for (const raw of titles) {
+    const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (clean.length < 2) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
+};
+
+const buildSearchQueryVariants = (titles = []) => {
+  const queries = [];
+  const pushUnique = (q) => {
+    const clean = String(q || '').replace(/\s+/g, ' ').trim();
+    if (clean.length >= 2 && !queries.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+      queries.push(clean);
+    }
+  };
+
+  for (const raw of titles) {
+    if (!isLatinLike(raw)) continue;
+    pushUnique(raw);
+  }
+  for (const raw of titles) {
+    if (!isLatinLike(raw)) continue;
+    const t = String(raw || '').trim();
+    const beforeColon = t.split(/[:(\[]/)[0].trim();
+    pushUnique(beforeColon.replace(/['’`]s\b/gi, '').replace(/['’`]/g, ''));
+    pushUnique(beforeColon.replace(/['’`]/g, ''));
+    pushUnique(beforeColon.replace(/[-–—]/g, ' '));
+    const singularWords = beforeColon.replace(/['’`]s\b/gi, '').replace(/['’`]/g, '').split(/\s+/).filter(Boolean);
+    if (singularWords.length >= 3) pushUnique(singularWords.slice(0, 2).join(' '));
+  }
+  return queries;
+};
+
+const isSpinoffPenaltyMatch = (candidateTitle, requestedTitles) => {
+  const spinoffRx = /\b(novel|colored|another story|anthology|spin[- ]?off|4[- ]?koma|fanbook|guidebook|ragnarok|xoxo|chu)\b/i;
+  return spinoffRx.test(candidateTitle) && !requestedTitles.some((t) => spinoffRx.test(t));
+};
+
+const bestMatchScore = (candidateTitles, scoringTitles) => {
+  let best = 0;
+  for (const ct of candidateTitles) {
+    for (const qt of scoringTitles) {
+      const s = titleTokenScore(ct, qt);
+      if (s > best) best = s;
+    }
+  }
+  return best;
+};
+
 /**
  * Resolve MangaDex UUID from an AniList ID + title(s), avoiding sequel/spinoff false positives.
  */
 export const resolveVerifiedMangaDexId = async ({ alId = '', titles = [] }) => {
-  const cleanTitles = [...new Set(titles.map((t) => String(t || '').trim()).filter((t) => t.length >= 2))];
-  for (const q of cleanTitles.slice(0, 2)) {
+  const cleanTitles = dedupeCleanTitles(titles);
+  for (const q of cleanTitles.filter(isLatinLike).slice(0, 2)) {
     try {
       const res = await axios.get(`${MANGADEX_BASE}/manga`, {
         params: { title: q, limit: 10 },
@@ -114,7 +173,6 @@ export const resolveVerifiedMangaDexId = async ({ alId = '', titles = [] }) => {
         if (byAl?.id) return byAl.id;
       }
 
-      // Score by exact/closest title match (penalizes sequel words if query didn't include them)
       let bestId = null;
       let bestScore = 0.55;
       for (const cand of list) {
@@ -124,13 +182,7 @@ export const resolveVerifiedMangaDexId = async ({ alId = '', titles = [] }) => {
           ...(cand.attributes?.altTitles || []).flatMap((obj) => Object.values(obj || {}))
         ].filter(Boolean);
 
-        let topTitleSim = 0;
-        for (const ct of candTitles) {
-          for (const qt of cleanTitles) {
-            const sim = titleTokenScore(ct, qt);
-            if (sim > topTitleSim) topTitleSim = sim;
-          }
-        }
+        const topTitleSim = bestMatchScore(candTitles, cleanTitles);
         const hasEn = (cand.attributes?.availableTranslatedLanguages || []).includes('en') ? 0.05 : 0;
         if (topTitleSim + hasEn > bestScore) {
           bestScore = topTitleSim + hasEn;
@@ -146,18 +198,65 @@ export const resolveVerifiedMangaDexId = async ({ alId = '', titles = [] }) => {
 };
 
 /**
- * Search & fetch verified English chapters from WeebCentral when MangaDex lacks readable EN chapters.
+ * Discover alternate Romaji / English title aliases via AllManga GraphQL search ONLY (no CAPTCHA endpoint).
+ */
+const fetchAllMangaTitleAliases = async (titles = []) => {
+  const baseTitles = dedupeCleanTitles(titles).filter(isLatinLike);
+  if (!baseTitles.length) return [];
+
+  try {
+    const query = `query($search: SearchInput, $limit: Int, $page: Int, $translationType: VaildTranslationTypeMangaEnumType, $countryOrigin: VaildCountryOriginEnumType) {
+      mangas(search: $search, limit: $limit, page: $page, translationType: $translationType, countryOrigin: $countryOrigin) {
+        edges { name englishName }
+      }
+    }`;
+    const res = await axios.post(
+      ALLMANGA_API,
+      {
+        query,
+        variables: {
+          search: { query: baseTitles[0], isManga: true },
+          limit: 5,
+          page: 1,
+          translationType: 'sub',
+          countryOrigin: 'ALL'
+        }
+      },
+      {
+        headers: { 'Content-Type': 'application/json', 'User-Agent': BROWSER_UA, Referer: 'https://allmanga.to/' },
+        timeout: 4500
+      }
+    );
+
+    const edges = res.data?.data?.mangas?.edges || [];
+    const discovered = [];
+    for (const edge of edges) {
+      const names = [edge?.englishName, edge?.name].filter(Boolean);
+      const sim = bestMatchScore(names, baseTitles);
+      if (sim >= 0.45 && !isSpinoffPenaltyMatch(names.join(' '), baseTitles)) {
+        discovered.push(...names);
+        break;
+      }
+    }
+    return dedupeCleanTitles(discovered);
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Search & fetch verified English chapters from WeebCentral.
  */
 export const fetchWeebCentralChapters = async (titles = []) => {
-  const cleanTitles = [...new Set(titles.map((t) => String(t || '').trim()).filter((t) => t.length >= 2))];
+  const cleanTitles = dedupeCleanTitles(titles);
   if (!cleanTitles.length) return [];
 
-  const searchQueries = buildWeebCentralSearchQueries(cleanTitles);
-  const scoringTitles = [...new Set([...cleanTitles, ...searchQueries])];
+  const searchQueries = buildSearchQueryVariants(cleanTitles);
+  const scoringTitles = dedupeCleanTitles([...cleanTitles, ...searchQueries]);
   let matchedSeries = null;
 
   for (const q of searchQueries.slice(0, 6)) {
-    const cacheKey = normStr(q);
+    const cacheKey = `wc|${normStr(q)}`;
     const cachedSeries = wcSeriesCache.get(cacheKey);
     if (cachedSeries && cachedSeries.expiresAt > Date.now()) {
       matchedSeries = cachedSeries.payload;
@@ -175,7 +274,6 @@ export const fetchWeebCentralChapters = async (titles = []) => {
       const candidates = [];
       const seenIds = new Set();
 
-      // Match series anchor blocks cleanly
       const linkRegex = /href="https:\/\/weebcentral\.com\/series\/([A-Za-z0-9]+)\/([^"?#]+)"/g;
       let match;
       while ((match = linkRegex.exec(html)) !== null) {
@@ -184,26 +282,20 @@ export const fetchWeebCentralChapters = async (titles = []) => {
         if (seenIds.has(wcId)) continue;
         seenIds.add(wcId);
         const slugTitle = decodeURIComponent(slug).replace(/-/g, ' ');
-        let bestSim = 0;
-        for (const qt of scoringTitles) {
-          const s = titleTokenScore(slugTitle, qt);
-          if (s > bestSim) bestSim = s;
-        }
-        // Reject Volume/Novel alternates slightly unless requested
-        const isAltEdition = /\b(novel|colored)\b/i.test(slugTitle) && !cleanTitles.some((t) => /\b(novel|colored)\b/i.test(t));
-        const adjustedSim = isAltEdition ? bestSim - 0.15 : bestSim;
+        const sim = bestMatchScore([slugTitle], scoringTitles);
+        const adjustedSim = isSpinoffPenaltyMatch(slugTitle, cleanTitles) ? sim - 0.25 : sim;
         candidates.push({ wcId, slug, slugTitle, score: adjustedSim });
       }
 
       candidates.sort((a, b) => b.score - a.score);
-      const winner = candidates[0] && candidates[0].score >= 0.45 ? candidates[0] : null;
+      const winner = candidates[0] && candidates[0].score >= 0.48 ? candidates[0] : null;
       setBoundedCache(wcSeriesCache, cacheKey, winner, 30 * 60 * 1000, 150);
       if (winner) {
         matchedSeries = winner;
         break;
       }
     } catch {
-      // Try next candidate query
+      // Try next query variant
     }
   }
 
@@ -240,7 +332,7 @@ export const fetchWeebCentralChapters = async (titles = []) => {
       });
     }
 
-    // WeebCentral lists latest-first; reverse so multi-season episodes stay in exact oldest-first chronological order
+    // WeebCentral lists latest-first; reverse so multi-season episodes stay oldest-first
     rawEntries.reverse();
 
     const seasonsPresent = new Set(rawEntries.map((e) => e.season).filter(Boolean));
@@ -266,7 +358,6 @@ export const fetchWeebCentralChapters = async (titles = []) => {
       rawItems.sort((a, b) => parseFloat(a.chapter) - parseFloat(b.chapter));
     }
 
-    // Deduplicate same chapter number cleanly
     const deduped = [];
     const seenNums = new Set();
     for (const ch of rawItems) {
@@ -276,6 +367,215 @@ export const fetchWeebCentralChapters = async (titles = []) => {
       }
     }
     return deduped;
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Search & fetch verified English chapters from MangaKatana (direct HTTP 200 CDN images).
+ */
+export const fetchMangaKatanaChapters = async (titles = []) => {
+  const cleanTitles = dedupeCleanTitles(titles);
+  if (!cleanTitles.length) return [];
+
+  const searchQueries = buildSearchQueryVariants(cleanTitles);
+  const scoringTitles = dedupeCleanTitles([...cleanTitles, ...searchQueries]);
+  let matchedUrl = null;
+
+  for (const q of searchQueries.slice(0, 3)) {
+    const cacheKey = `mk|${normStr(q)}`;
+    const cached = mkSeriesCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      matchedUrl = cached.payload;
+      if (matchedUrl) break;
+      continue;
+    }
+
+    try {
+      const res = await axios.get(MANGAKATANA_BASE, {
+        params: { search: q, search_by: 'book_name' },
+        headers: { 'User-Agent': BROWSER_UA, Referer: `${MANGAKATANA_BASE}/` },
+        timeout: 6500
+      });
+      const finalUrl = res.request?.res?.responseUrl || '';
+      const html = String(res.data || '');
+
+      let winner = null;
+      if (finalUrl.includes('/manga/') && !finalUrl.includes('search=')) {
+        const slugPart = finalUrl.split('/manga/')[1]?.split('/')[0]?.replace(/\.\d+$/, '').replace(/-/g, ' ') || '';
+        const sim = bestMatchScore([slugPart], scoringTitles);
+        if (sim >= 0.45 && !isSpinoffPenaltyMatch(slugPart, cleanTitles)) {
+          winner = finalUrl.split('?')[0];
+        }
+      } else if (html.length > 200) {
+        const candidates = [];
+        const seen = new Set();
+        const blockRx = /href="(https:\/\/mangakatana\.com\/manga\/([a-z0-9-]+\.\d+))"[^>]*>([^<]*)<\/a>/gi;
+        let m;
+        while ((m = blockRx.exec(html)) !== null) {
+          const url = m[1];
+          const slugAndId = m[2];
+          const anchorText = decodeHtmlEntities(m[3]).trim();
+          if (seen.has(url)) continue;
+          seen.add(url);
+          const slugTitle = slugAndId.replace(/\.\d+$/, '').replace(/-/g, ' ');
+          const sim = bestMatchScore([anchorText, slugTitle].filter(Boolean), scoringTitles);
+          const adjusted = isSpinoffPenaltyMatch(`${anchorText} ${slugTitle}`, cleanTitles) ? sim - 0.3 : sim;
+          candidates.push({ url, score: adjusted });
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        if (candidates[0] && candidates[0].score >= 0.55) {
+          winner = candidates[0].url;
+        }
+      }
+
+      setBoundedCache(mkSeriesCache, cacheKey, winner, 30 * 60 * 1000, 150);
+      if (winner) {
+        matchedUrl = winner;
+        break;
+      }
+    } catch {
+      // Try next variant
+    }
+  }
+
+  if (!matchedUrl) return [];
+
+  try {
+    const res = await axios.get(matchedUrl, {
+      headers: { 'User-Agent': BROWSER_UA, Referer: `${MANGAKATANA_BASE}/` },
+      timeout: 7500
+    });
+    const html = String(res.data || '');
+    const seriesSlug = matchedUrl.split('/manga/')[1]?.split('/')[0];
+    if (!seriesSlug) return [];
+
+    const escapedPrefix = `${MANGAKATANA_BASE}/manga/${seriesSlug}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const chRx = new RegExp(`href="(${escapedPrefix}/c[^"?#]+)"[^>]*>([^<]+)<`, 'gi');
+    const rawItems = [];
+    const seen = new Set();
+    let m;
+    while ((m = chRx.exec(html)) !== null) {
+      const fullUrl = m[1];
+      const relPath = fullUrl.replace(MANGAKATANA_BASE, '');
+      const label = decodeHtmlEntities(m[2]).replace(/\s+/g, ' ').trim();
+      const numMatch = relPath.match(/\/c(\d+(?:\.\d+)?)/i) || label.match(/(\d+(?:\.\d+)?)/);
+      const chNum = numMatch ? numMatch[1] : String(rawItems.length + 1);
+      if (seen.has(chNum)) continue;
+      seen.add(chNum);
+      rawItems.push({
+        id: `mk_${Buffer.from(relPath, 'utf8').toString('base64url')}`,
+        chapter: chNum,
+        title: label && label.toLowerCase() !== `chapter ${chNum}` ? label : `Chapter ${chNum}`,
+        volume: null,
+        language: 'en',
+        source: 'MangaKatana',
+        publishAt: null
+      });
+    }
+
+    rawItems.sort((a, b) => parseFloat(a.chapter) - parseFloat(b.chapter));
+    return rawItems;
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Search & fetch verified English chapters from MangaPill (maps English titles reliably when Romaji differs).
+ */
+export const fetchMangaPillChapters = async (titles = []) => {
+  const cleanTitles = dedupeCleanTitles(titles);
+  if (!cleanTitles.length) return [];
+
+  const searchQueries = buildSearchQueryVariants(cleanTitles);
+  const scoringTitles = dedupeCleanTitles([...cleanTitles, ...searchQueries]);
+  let matchedPath = null;
+
+  for (const q of searchQueries.slice(0, 3)) {
+    const cacheKey = `mp|${normStr(q)}`;
+    const cached = mpSeriesCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      matchedPath = cached.payload;
+      if (matchedPath) break;
+      continue;
+    }
+
+    try {
+      const res = await axios.get(`${MANGAPILL_BASE}/search`, {
+        params: { q },
+        headers: { 'User-Agent': BROWSER_UA, Referer: `${MANGAPILL_BASE}/` },
+        timeout: 6500
+      });
+      const html = String(res.data || '');
+      const candidates = [];
+      const seen = new Set();
+
+      // Capture path AND enclosing card title / subtitle text (MangaPill renders EN alt title right inside the card!)
+      const cardRx = /href="(\/manga\/(\d+)\/([^"?#]+))"([\s\S]{0,420}?)<\/a>/gi;
+      let m;
+      while ((m = cardRx.exec(html)) !== null) {
+        const seriesPath = m[1];
+        const slug = m[3];
+        if (seen.has(seriesPath)) continue;
+        seen.add(seriesPath);
+
+        const slugTitle = decodeURIComponent(slug).replace(/-/g, ' ');
+        const innerLines = [...m[4].matchAll(/>([^<]{2,120})</g)]
+          .map((x) => decodeHtmlEntities(x[1]).trim())
+          .filter((t) => t && !/^(manga|manhwa|manhua|oneshot|novel|\d+)$/i.test(t));
+
+        const sim = bestMatchScore([slugTitle, ...innerLines], scoringTitles);
+        const combinedText = `${slugTitle} ${innerLines.join(' ')}`;
+        const adjusted = isSpinoffPenaltyMatch(combinedText, cleanTitles) ? sim - 0.35 : sim;
+        candidates.push({ seriesPath, slugTitle, score: adjusted });
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      const winner = candidates[0] && candidates[0].score >= 0.60 ? candidates[0].seriesPath : null;
+      setBoundedCache(mpSeriesCache, cacheKey, winner, 30 * 60 * 1000, 150);
+      if (winner) {
+        matchedPath = winner;
+        break;
+      }
+    } catch {
+      // Try next variant
+    }
+  }
+
+  if (!matchedPath) return [];
+
+  try {
+    const res = await axios.get(`${MANGAPILL_BASE}${matchedPath}`, {
+      headers: { 'User-Agent': BROWSER_UA, Referer: `${MANGAPILL_BASE}/` },
+      timeout: 7500
+    });
+    const html = String(res.data || '');
+    const chRx = /href="(\/chapters\/[^"]+)"[^>]*>([^<]+)</g;
+    const rawItems = [];
+    const seen = new Set();
+    let m;
+    while ((m = chRx.exec(html)) !== null) {
+      const chPath = m[1];
+      const label = decodeHtmlEntities(m[2]).replace(/\s+/g, ' ').trim();
+      const numMatch = label.match(/(\d+(?:\.\d+)?)/);
+      const chNum = numMatch ? numMatch[1] : (/prologue/i.test(label) ? '0' : String(rawItems.length + 1));
+      if (seen.has(chNum)) continue;
+      seen.add(chNum);
+      rawItems.push({
+        id: `mp_${Buffer.from(chPath, 'utf8').toString('base64url')}`,
+        chapter: chNum,
+        title: label && label.toLowerCase() !== `chapter ${chNum}` ? label : `Chapter ${chNum}`,
+        volume: null,
+        language: 'en',
+        source: 'MangaPill',
+        publishAt: null
+      });
+    }
+
+    rawItems.sort((a, b) => parseFloat(a.chapter) - parseFloat(b.chapter));
+    return rawItems;
   } catch {
     return [];
   }
@@ -312,7 +612,6 @@ const fetchMangaDexLangFeed = async (mdId, lang) => {
     await new Promise((r) => setTimeout(r, 150));
   }
 
-  // Only include genuinely readable chapters (with hosted pages > 0 and NOT external redirect stubs)
   const uniqueChapters = [];
   const seenChapters = new Set();
 
@@ -338,18 +637,23 @@ const fetchMangaDexLangFeed = async (mdId, lang) => {
 };
 
 /**
- * Build complete multi-language chapter response with automatic English backfill.
+ * Build complete multi-language chapter response across MangaDex, WeebCentral, MangaKatana & MangaPill.
  */
 export const resolveMangaChaptersDirectory = async ({
   id,
   lang = 'en',
   title = '',
   altTitle = '',
-  alId = ''
+  alId = '',
+  extraTitles = ''
 }) => {
   const reqLang = String(lang || 'en').toLowerCase().trim();
-  const titleList = [title, altTitle].filter((t) => String(t || '').trim().length >= 2);
-  const cacheKey = `${id}|${reqLang}|${titleList[0] || ''}`;
+  const parsedExtras = String(extraTitles || '')
+    .split('|')
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const initialTitles = dedupeCleanTitles([title, altTitle, ...parsedExtras]);
+  const cacheKey = `v2|${id}|${reqLang}|${initialTitles[0] || ''}`;
 
   const cached = chaptersCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
@@ -357,15 +661,16 @@ export const resolveMangaChaptersDirectory = async ({
   }
 
   let mdId = UUID_RE.test(String(id || '')) ? String(id) : null;
-  if (!mdId && (alId || titleList.length > 0)) {
+  if (!mdId && (alId || initialTitles.length > 0)) {
     mdId = await resolveVerifiedMangaDexId({
       alId: alId || (UUID_RE.test(id) ? '' : id),
-      titles: titleList
+      titles: initialTitles
     });
   }
 
   let originalLanguage = 'ja';
   let availableLanguages = [];
+  const mdDiscoveredTitles = [];
 
   if (mdId) {
     try {
@@ -375,35 +680,97 @@ export const resolveMangaChaptersDirectory = async ({
       if (Array.isArray(attrs.availableTranslatedLanguages)) {
         availableLanguages = attrs.availableTranslatedLanguages.filter(Boolean);
       }
+      // Pull official Romaji / English / Korean aliases directly from MangaDex metadata
+      for (const v of Object.values(attrs.title || {})) {
+        if (isLatinLike(v)) mdDiscoveredTitles.push(v);
+      }
+      for (const altObj of attrs.altTitles || []) {
+        for (const k of ['en', 'ja-ro', 'ko-ro', 'zh-ro']) {
+          if (altObj?.[k]) mdDiscoveredTitles.push(altObj[k]);
+        }
+      }
     } catch {
       // Optional metadata enrichment
     }
   }
 
-  // "raw" resolves cleanly to originalLanguage (ja/ko/zh)
+  const expandedTitles = dedupeCleanTitles([...initialTitles, ...mdDiscoveredTitles]);
   const effectiveLang = reqLang === 'raw' ? originalLanguage : reqLang;
 
-  let mdChapters = [];
-  if (mdId && effectiveLang) {
-    mdChapters = await fetchMangaDexLangFeed(mdId, effectiveLang).catch(() => []);
-  }
+  let finalChapters = [];
+  let activeSource = null;
 
-  let finalChapters = mdChapters;
-  let activeSource = mdChapters.length > 0 ? 'MangaDex' : null;
+  if (effectiveLang === 'en') {
+    // Phase 1: Query MangaDex + WeebCentral concurrently
+    const [mdRes, wcRes] = await Promise.allSettled([
+      mdId ? fetchMangaDexLangFeed(mdId, 'en') : Promise.resolve([]),
+      expandedTitles.length > 0 ? fetchWeebCentralChapters(expandedTitles) : Promise.resolve([])
+    ]);
 
-  // When requesting English, automatically check WeebCentral if MangaDex has no readable EN
-  // chapters or only a small partial sample (<15 chapters, typical of licensed series)
-  if (effectiveLang === 'en' && titleList.length > 0 && mdChapters.length < 15) {
-    const wcChapters = await fetchWeebCentralChapters(titleList);
-    if (wcChapters.length > mdChapters.length) {
-      finalChapters = wcChapters;
-      activeSource = 'WeebCentral';
+    const mdChapters = mdRes.status === 'fulfilled' ? mdRes.value : [];
+    let wcChapters = wcRes.status === 'fulfilled' ? wcRes.value : [];
+
+    // Prefer whichever direct CDN provider has more chapters so far
+    let directBest = wcChapters.length >= mdChapters.length
+      ? { chapters: wcChapters, source: wcChapters.length > 0 ? 'WeebCentral' : null }
+      : { chapters: mdChapters, source: mdChapters.length > 0 ? 'MangaDex' : null };
+
+    // Phase 2: When WeebCentral missed or count looks potentially partial/DMCA-capped (<150), check MangaPill & MangaKatana
+    let mkChapters = [];
+    let mpChapters = [];
+    if (expandedTitles.length > 0 && (wcChapters.length === 0 || directBest.chapters.length < 150)) {
+      const [mkRes, mpRes] = await Promise.allSettled([
+        fetchMangaKatanaChapters(expandedTitles),
+        fetchMangaPillChapters(expandedTitles)
+      ]);
+      mkChapters = mkRes.status === 'fulfilled' ? mkRes.value : [];
+      mpChapters = mpRes.status === 'fulfilled' ? mpRes.value : [];
+
+      if (mkChapters.length > directBest.chapters.length) {
+        directBest = { chapters: mkChapters, source: 'MangaKatana' };
+      }
+    }
+
+    // Phase 3: If all direct sources still have < 10 chapters, resolve Romaji/EN aliases via AllManga search and retry
+    if (directBest.chapters.length < 10 && mpChapters.length < 10 && expandedTitles.length > 0) {
+      const extraAliases = await fetchAllMangaTitleAliases(expandedTitles);
+      const enriched = dedupeCleanTitles([...expandedTitles, ...extraAliases]);
+      if (enriched.length > expandedTitles.length) {
+        const [wcRetry, mkRetry, mpRetry] = await Promise.allSettled([
+          fetchWeebCentralChapters(enriched),
+          fetchMangaKatanaChapters(enriched),
+          fetchMangaPillChapters(enriched)
+        ]);
+        const wc2 = wcRetry.status === 'fulfilled' ? wcRetry.value : [];
+        const mk2 = mkRetry.status === 'fulfilled' ? mkRetry.value : [];
+        const mp2 = mpRetry.status === 'fulfilled' ? mpRetry.value : [];
+        if (wc2.length > directBest.chapters.length) directBest = { chapters: wc2, source: 'WeebCentral' };
+        if (mk2.length > directBest.chapters.length) directBest = { chapters: mk2, source: 'MangaKatana' };
+        if (mp2.length > mpChapters.length) mpChapters = mp2;
+      }
+    }
+
+    // Only switch from direct-CDN sources to MangaPill when MangaPill actually has significantly more chapters (or direct has 0)
+    if (directBest.chapters.length === 0 && mpChapters.length > 0) {
+      finalChapters = mpChapters;
+      activeSource = 'MangaPill';
+    } else if (mpChapters.length > directBest.chapters.length + 5) {
+      finalChapters = mpChapters;
+      activeSource = 'MangaPill';
+    } else {
+      finalChapters = directBest.chapters;
+      activeSource = directBest.source;
+    }
+  } else {
+    if (mdId && effectiveLang) {
+      finalChapters = await fetchMangaDexLangFeed(mdId, effectiveLang).catch(() => []);
+      activeSource = finalChapters.length > 0 ? 'MangaDex' : null;
     }
   }
 
   // Build ordered unique available languages list (English + Raw originalLanguage + all MangaDex langs)
   const langSet = new Set();
-  if (effectiveLang === 'en' || finalChapters.length > 0 || availableLanguages.includes('en') || titleList.length > 0) {
+  if (effectiveLang === 'en' || finalChapters.length > 0 || availableLanguages.includes('en') || expandedTitles.length > 0) {
     langSet.add('en');
   }
   if (originalLanguage && (availableLanguages.includes(originalLanguage) || reqLang === 'raw' || reqLang === originalLanguage)) {
@@ -434,7 +801,7 @@ export const resolveMangaChaptersDirectory = async ({
 };
 
 /**
- * Resolve fast & HQ page URLs for both MangaDex and WeebCentral chapters cleanly with in-memory cache.
+ * Resolve fast & HQ page URLs cleanly across WeebCentral, MangaKatana, MangaPill, and MangaDex.
  */
 export const resolveChapterPages = async (chapterId) => {
   const idStr = String(chapterId || '').trim();
@@ -466,6 +833,63 @@ export const resolveChapterPages = async (chapterId) => {
     return payload;
   }
 
+  if (idStr.startsWith('mk_')) {
+    const relPath = Buffer.from(idStr.slice(3), 'base64url').toString('utf8');
+    if (!relPath.startsWith('/manga/')) {
+      throw new Error('Invalid MangaKatana chapter path');
+    }
+    const pagesRes = await axios.get(`${MANGAKATANA_BASE}${relPath}`, {
+      headers: { 'User-Agent': BROWSER_UA, Referer: `${MANGAKATANA_BASE}/` },
+      timeout: 8000
+    });
+    const html = String(pagesRes.data || '');
+    const thzqMatch = html.match(/var\s+thzq\s*=\s*\[([^\]]+)\]/);
+    let imgs = thzqMatch
+      ? [...thzqMatch[1].matchAll(/['"](https?:\/\/[^'"]+)['"]/g)].map((m) => m[1])
+      : [];
+    if (imgs.length === 0) {
+      imgs = [...html.matchAll(/data-src="(https?:\/\/i\d*\.mangakatana\.com\/[^"]+)"/g)].map((m) => m[1]);
+    }
+
+    const payload = {
+      hash: relPath,
+      pages: imgs,
+      hqPages: imgs,
+      source: 'MangaKatana'
+    };
+    setBoundedCache(pagesCache, idStr, payload, PAGES_TTL_MS, 150);
+    return payload;
+  }
+
+  if (idStr.startsWith('mp_')) {
+    const chPath = Buffer.from(idStr.slice(3), 'base64url').toString('utf8');
+    if (!chPath.startsWith('/chapters/')) {
+      throw new Error('Invalid MangaPill chapter path');
+    }
+    const pagesRes = await axios.get(`${MANGAPILL_BASE}${chPath}`, {
+      headers: { 'User-Agent': BROWSER_UA, Referer: `${MANGAPILL_BASE}/` },
+      timeout: 8000
+    });
+    const html = String(pagesRes.data || '');
+    const rawImgs = [...html.matchAll(/data-src="(https?:\/\/[^"]+)"/g)]
+      .map((m) => m[1])
+      .filter((u) => !u.includes('/static/'));
+
+    // Route MangaPill CDN images through our allowlisted image proxy to inject required Referer
+    const proxiedImgs = rawImgs.map(
+      (imgUrl) => `/api/media/manga/image?p=mp&u=${encodeURIComponent(imgUrl)}`
+    );
+
+    const payload = {
+      hash: chPath,
+      pages: proxiedImgs,
+      hqPages: proxiedImgs,
+      source: 'MangaPill'
+    };
+    setBoundedCache(pagesCache, idStr, payload, PAGES_TTL_MS, 150);
+    return payload;
+  }
+
   const pagesRes = await axios.get(`${MANGADEX_BASE}/at-home/server/${idStr}`, { timeout: 6500 });
   const { baseUrl, chapter } = pagesRes.data;
   const dataSaverFiles = Array.isArray(chapter?.dataSaver) && chapter.dataSaver.length > 0
@@ -482,6 +906,66 @@ export const resolveChapterPages = async (chapterId) => {
     hqPages: hqPages.length > 0 ? hqPages : fastPages,
     source: 'MangaDex'
   };
+
   setBoundedCache(pagesCache, idStr, payload, PAGES_TTL_MS, 150);
   return payload;
+};
+
+/**
+ * Fetch an image safely from allowlisted manga CDN hosts with provider-appropriate Referer headers.
+ */
+export const fetchProxiedMangaImage = async (rawUrl, providerCode = 'mp') => {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || ''));
+  } catch {
+    const err = new Error('Invalid image URL');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (parsed.protocol !== 'https:') {
+    const err = new Error('Only HTTPS image URLs are allowed');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const isIpOrLocal = host === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':');
+  const isAllowed = !isIpOrLocal && ALLOWED_PROXY_DOMAINS.some((dom) => host === dom || host.endsWith(`.${dom}`));
+  if (!isAllowed) {
+    const err = new Error('Untrusted image host');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const refererMap = {
+    mp: `${MANGAPILL_BASE}/`,
+    mk: `${MANGAKATANA_BASE}/`,
+    wc: `${WEEBCENTRAL_BASE}/`,
+    md: `${MANGADEX_BASE}/`
+  };
+  const referer = refererMap[providerCode] || `${MANGAPILL_BASE}/`;
+
+  const response = await axios.get(parsed.toString(), {
+    responseType: 'arraybuffer',
+    headers: {
+      'User-Agent': BROWSER_UA,
+      Referer: referer,
+      Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+    },
+    timeout: 10000
+  });
+
+  const contentType = String(response.headers?.['content-type'] || 'image/jpeg').split(';')[0].trim();
+  if (!contentType.startsWith('image/')) {
+    const err = new Error('Upstream response is not an image');
+    err.statusCode = 502;
+    throw err;
+  }
+
+  return {
+    buffer: Buffer.from(response.data),
+    contentType
+  };
 };

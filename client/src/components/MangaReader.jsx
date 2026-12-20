@@ -47,6 +47,15 @@ function preloadImageUrl(url) {
   img.src = url;
 }
 
+function resolveReaderImageUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('/api/') && axios.defaults.baseURL) {
+    return `${axios.defaults.baseURL.replace(/\/$/, '')}${url}`;
+  }
+  return url;
+}
+
 async function fetchOrReadChapterPages(chapterId) {
   const key = String(chapterId || '').trim();
   if (!key) return { fastPages: [], hqPages: [], source: '' };
@@ -57,8 +66,8 @@ async function fetchOrReadChapterPages(chapterId) {
 
   const res = await axios.get(`/api/media/manga/pages/${encodeURIComponent(key)}`);
   const data = res.data || {};
-  const fastPages = Array.isArray(data.pages) ? data.pages : [];
-  const hqPages = Array.isArray(data.hqPages) && data.hqPages.length > 0 ? data.hqPages : fastPages;
+  const fastPages = (Array.isArray(data.pages) ? data.pages : []).map(resolveReaderImageUrl);
+  const hqPages = (Array.isArray(data.hqPages) && data.hqPages.length > 0 ? data.hqPages : fastPages).map(resolveReaderImageUrl);
   const normalized = {
     fastPages,
     hqPages,

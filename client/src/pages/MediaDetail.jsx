@@ -181,12 +181,14 @@ export default function MediaDetail() {
         ? String(id)
         : (meta?.anilist_id ? `al_m_${meta.anilist_id}` : '');
       const altTitleParam = meta?.romaji_title || meta?.native_title || meta?.original_title || '';
+      const extraTitlesParam = Array.isArray(meta?.alt_titles) ? meta.alt_titles.slice(0, 4).join(' | ') : '';
       const chaptersRes = await axios.get(`/api/media/manga/chapters/${encodeURIComponent(effectiveSourceId)}`, {
         params: {
           lang: targetLang,
           title: meta?.title || '',
           altTitle: altTitleParam,
-          alId: alIdParam
+          alId: alIdParam,
+          extraTitles: extraTitlesParam
         }
       });
 

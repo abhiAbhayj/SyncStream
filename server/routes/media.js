@@ -5,6 +5,7 @@ import {
   getMediaDetail,
   getMangaChapters,
   getMangaPages,
+  getMangaImageProxy,
   getWatchlist,
   addToWatchlist,
   removeFromWatchlist,
@@ -32,6 +33,7 @@ router.get('/anime/resolve-tmdb', resolveAnimeTmdb);
 router.get('/detail/:type/:id', getMediaDetail);
 router.get('/manga/chapters/:id', getMangaChapters);
 router.get('/manga/pages/:chapterId', getMangaPages);
+router.get('/manga/image', getMangaImageProxy);
 router.get('/tv/:id/season/:season_number', getTvSeason);
 router.get('/person/:source/:personId', getPersonCredits);
 router.get('/anime/characters', getAnimeCharacters);
