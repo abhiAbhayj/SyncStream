@@ -79,6 +79,25 @@ async function fetchOrReadChapterPages(chapterId) {
   return normalized;
 }
 
+function guessProxyProvider(url) {
+  const s = String(url || '').toLowerCase();
+  if (s.includes('mangakatana')) return 'mk';
+  if (s.includes('readdetectiveconan') || s.includes('mangapill')) return 'mp';
+  if (
+    s.includes('planeptune') ||
+    s.includes('lowee') ||
+    s.includes('lastation') ||
+    s.includes('leanbox') ||
+    s.includes('ivalice') ||
+    s.includes('gamindustri') ||
+    s.includes('compsci88') ||
+    s.includes('weebcentral')
+  ) {
+    return 'wc';
+  }
+  return 'md';
+}
+
 function ReaderPageImage({
   src,
   alt,
@@ -89,16 +108,39 @@ function ReaderPageImage({
   draggable = false
 }) {
   const [status, setStatus] = useState('loading');
+  const [fallbackSrc, setFallbackSrc] = useState(null);
   const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
     setStatus('loading');
+    setFallbackSrc(null);
     setRetryToken(0);
   }, [src]);
 
-  const effectiveSrc = retryToken > 0 && src
-    ? `${src}${src.includes('?') ? '&' : '?'}_r=${retryToken}`
-    : src;
+  const activeBaseSrc = fallbackSrc || src;
+  const effectiveSrc = retryToken > 0 && activeBaseSrc
+    ? `${activeBaseSrc}${activeBaseSrc.includes('?') ? '&' : '?'}_r=${retryToken}`
+    : activeBaseSrc;
+
+  const isProxied = Boolean(activeBaseSrc && activeBaseSrc.includes('/api/media/manga/image'));
+
+  const handleImageError = () => {
+    if (!fallbackSrc && src && src.startsWith('https://') && !src.includes('/api/media/manga/image')) {
+      const proxied = resolveReaderImageUrl(
+        `/api/media/manga/image?p=${guessProxyProvider(src)}&u=${encodeURIComponent(src)}`
+      );
+      setFallbackSrc(proxied);
+      setStatus('loading');
+      return;
+    }
+    if (retryToken === 0 && activeBaseSrc) {
+      setTimeout(() => {
+        setRetryToken(1);
+      }, 300);
+      return;
+    }
+    setStatus('error');
+  };
 
   return (
     <div className="relative flex items-center justify-center w-full">
@@ -130,11 +172,11 @@ function ReaderPageImage({
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
-          referrerPolicy="no-referrer"
+          referrerPolicy={isProxied ? undefined : 'no-referrer'}
           draggable={draggable}
           onDoubleClick={onDoubleClick}
           onLoad={() => setStatus('loaded')}
-          onError={() => setStatus('error')}
+          onError={handleImageError}
           className={`${className} ${status === 'loading' ? 'opacity-0 max-h-0 overflow-hidden pointer-events-none' : ''}`}
           style={style}
         />

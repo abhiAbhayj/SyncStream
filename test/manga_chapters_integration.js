@@ -205,7 +205,10 @@ await runCheck('resolveChapterPages & image proxy work across WeebCentral, Manga
   assert.ok(sampleWcChapterId, 'Expected a WeebCentral chapter ID from Solo Leveling');
   const wcPages = await resolveChapterPages(sampleWcChapterId);
   assert.ok(wcPages.pages.length >= 3, `Expected >= 3 WC pages, got ${wcPages.pages.length}`);
-  assert.ok(wcPages.pages[0].startsWith('http'), 'Expected HTTPS WC image URL');
+  assert.ok(wcPages.pages[0].startsWith('/api/media/manga/image?'), 'Expected signed proxy URL for WC page');
+  const wcParsed = new URL(`http://localhost${wcPages.pages[0]}`).searchParams;
+  const wcImgData = await fetchProxiedMangaImage(wcParsed.get('u'), wcParsed.get('p'), wcParsed.get('t'));
+  assert.ok(wcImgData.buffer.length > 1000 && wcImgData.contentType.startsWith('image/'), `Expected valid WC image bytes, got ${wcImgData.contentType}`);
 
   if (sampleDressUpChapterId) {
     const duPages = await resolveChapterPages(sampleDressUpChapterId);
@@ -213,13 +216,17 @@ await runCheck('resolveChapterPages & image proxy work across WeebCentral, Manga
     console.log(`  My Dress-Up Darling ch1 pages (${duPages.source}): ${duPages.pages.length}`);
   }
 
-  // Test SSRF rejection on image proxy
+  // Test SSRF & tampered signature rejection on image proxy
   await assert.rejects(
     () => fetchProxiedMangaImage('http://127.0.0.1:5000/secret', 'mp'),
     /Only HTTPS/i
   );
   await assert.rejects(
-    () => fetchProxiedMangaImage('https://evil.example.com/img.png', 'mp'),
+    () => fetchProxiedMangaImage('https://10.0.0.1/secret.png', 'mp'),
+    /Untrusted image host/i
+  );
+  await assert.rejects(
+    () => fetchProxiedMangaImage('https://evil.example.com/img.png', 'mp', 'deadbeef00001111'),
     /Untrusted image host/i
   );
 
@@ -228,16 +235,19 @@ await runCheck('resolveChapterPages & image proxy work across WeebCentral, Manga
   assert.ok(mpList.length >= 100, `Expected >= 100 MangaPill chapters, got ${mpList.length}`);
   const mpPages = await resolveChapterPages(mpList[0].id);
   assert.ok(mpPages.pages.length >= 5 && mpPages.pages[0].startsWith('/api/media/manga/image?'), 'Expected proxied MP page URLs');
-  const uParam = new URL(`http://localhost${mpPages.pages[0]}`).searchParams.get('u');
-  const imgData = await fetchProxiedMangaImage(uParam, 'mp');
-  assert.ok(imgData.buffer.length > 1000 && imgData.contentType.startsWith('image/'), 'Expected valid proxied image bytes');
+  const mpParsed = new URL(`http://localhost${mpPages.pages[0]}`).searchParams;
+  const imgData = await fetchProxiedMangaImage(mpParsed.get('u'), mpParsed.get('p'), mpParsed.get('t'));
+  assert.ok(imgData.buffer.length > 1000 && imgData.contentType.startsWith('image/'), 'Expected valid proxied MP image bytes');
 
-  // Test MangaKatana chapter + direct pages
+  // Test MangaKatana chapter + proxied octet-stream -> image/jpeg MIME sniffing
   const mkList = await fetchMangaKatanaChapters(['My Dress-Up Darling']);
   if (mkList.length > 0) {
     const mkPages = await resolveChapterPages(mkList[0].id);
-    assert.ok(mkPages.pages.length >= 5, `Expected >= 5 MangaKatana pages, got ${mkPages.pages.length}`);
-    console.log(`  Katana ch1 pages: ${mkPages.pages.length}, MangaPill proxied image: ${imgData.buffer.length} bytes (${imgData.contentType})`);
+    assert.ok(mkPages.pages.length >= 5 && mkPages.pages[0].startsWith('/api/media/manga/image?'), 'Expected signed proxy URL for MK');
+    const mkParsed = new URL(`http://localhost${mkPages.pages[0]}`).searchParams;
+    const mkImgData = await fetchProxiedMangaImage(mkParsed.get('u'), mkParsed.get('p'), mkParsed.get('t'));
+    assert.ok(mkImgData.buffer.length > 1000 && mkImgData.contentType.startsWith('image/'), `Expected sniffed image/* for MK, got ${mkImgData.contentType}`);
+    console.log(`  Verified proxy bytes: WC=${wcImgData.contentType}, MK=${mkImgData.contentType}, MP=${imgData.contentType}`);
   }
 
   if (sampleMdChapterId) {

@@ -2875,13 +2875,17 @@ export const getMangaPages = async (req, res) => {
   }
 };
 
-// 5b. Allowlisted image proxy for referer-restricted manga CDNs (e.g. MangaPill CDN)
+// 5b. Allowlisted / HMAC-signed image proxy for manga CDNs blocking cross-site ORB or missing Referer
 export const getMangaImageProxy = async (req, res) => {
-  const { u = '', p = 'mp' } = req.query;
+  const { u = '', p = 'mp', t = '' } = req.query;
 
   try {
-    const { buffer, contentType } = await fetchProxiedMangaImage(String(u), String(p));
+    const { buffer, contentType } = await fetchProxiedMangaImage(String(u), String(p), String(t));
     res.setHeader('Content-Type', contentType || 'image/jpeg');
+    res.setHeader('Content-Disposition', 'inline');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(buffer);
   } catch (error) {

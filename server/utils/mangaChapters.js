@@ -1,4 +1,5 @@
 import axios from 'axios';
+import crypto from 'crypto';
 
 const MANGADEX_BASE = 'https://api.mangadex.org';
 const WEEBCENTRAL_BASE = 'https://weebcentral.com';
@@ -39,8 +40,11 @@ const pagesCache = new Map();
 const wcSeriesCache = new Map();
 const mpSeriesCache = new Map();
 const mkSeriesCache = new Map();
+const proxyImageCache = new Map();
 const CHAPTERS_TTL_MS = 10 * 60 * 1000;
 const PAGES_TTL_MS = 12 * 60 * 1000;
+const IMAGE_TTL_MS = 5 * 60 * 1000;
+const PROXY_HMAC_SECRET = process.env.JWT_SECRET || 'syncstream_manga_proxy_key';
 
 const ALLOWED_PROXY_DOMAINS = [
   'readdetectiveconan.com',
@@ -48,10 +52,42 @@ const ALLOWED_PROXY_DOMAINS = [
   'mangakatana.com',
   'weebcentral.com',
   'planeptune.us',
-  'compsci88.com',
   'lowee.us',
-  'mangadex.org'
+  'lastation.us',
+  'leanbox.us',
+  'ivalice.us',
+  'gamindustri.us',
+  'compsci88.com',
+  'mangadex.org',
+  'mangadex.network'
 ];
+
+const computeImageProxySig = (rawUrl, providerCode) =>
+  crypto.createHmac('sha256', PROXY_HMAC_SECRET).update(`${providerCode}|${rawUrl}`).digest('hex').slice(0, 16);
+
+const signMangaImageUrl = (rawUrl, providerCode) => {
+  const sig = computeImageProxySig(rawUrl, providerCode);
+  return `/api/media/manga/image?p=${encodeURIComponent(providerCode)}&u=${encodeURIComponent(rawUrl)}&t=${sig}`;
+};
+
+const sniffImageMimeType = (buf, headerType = '') => {
+  if (!buf || buf.length < 4) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return 'image/gif';
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  const headText = buf.subarray(0, 32).toString('utf8').trim().toLowerCase();
+  if (headText.startsWith('<!doc') || headText.startsWith('<html')) return null;
+  const cleanHeader = String(headerType || '').split(';')[0].trim().toLowerCase();
+  if (cleanHeader.startsWith('image/')) return cleanHeader;
+  return null;
+};
 
 const setBoundedCache = (cache, key, payload, ttlMs, maxSize = 200) => {
   if (cache.size >= maxSize) {
@@ -821,7 +857,8 @@ export const resolveChapterPages = async (chapterId) => {
     );
     const imgs = [...String(pagesRes.data || '').matchAll(/src="(https?:\/\/[^"]+)"/g)]
       .map((m) => m[1])
-      .filter((u) => !u.includes('/static/images/'));
+      .filter((u) => !u.includes('/static/images/'))
+      .map((imgUrl) => signMangaImageUrl(imgUrl, 'wc'));
 
     const payload = {
       hash: wcChId,
@@ -844,17 +881,18 @@ export const resolveChapterPages = async (chapterId) => {
     });
     const html = String(pagesRes.data || '');
     const thzqMatch = html.match(/var\s+thzq\s*=\s*\[([^\]]+)\]/);
-    let imgs = thzqMatch
+    let rawImgs = thzqMatch
       ? [...thzqMatch[1].matchAll(/['"](https?:\/\/[^'"]+)['"]/g)].map((m) => m[1])
       : [];
-    if (imgs.length === 0) {
-      imgs = [...html.matchAll(/data-src="(https?:\/\/i\d*\.mangakatana\.com\/[^"]+)"/g)].map((m) => m[1]);
+    if (rawImgs.length === 0) {
+      rawImgs = [...html.matchAll(/data-src="(https?:\/\/i\d*\.mangakatana\.com\/[^"]+)"/g)].map((m) => m[1]);
     }
+    const proxiedImgs = rawImgs.map((imgUrl) => signMangaImageUrl(imgUrl, 'mk'));
 
     const payload = {
       hash: relPath,
-      pages: imgs,
-      hqPages: imgs,
+      pages: proxiedImgs,
+      hqPages: proxiedImgs,
       source: 'MangaKatana'
     };
     setBoundedCache(pagesCache, idStr, payload, PAGES_TTL_MS, 150);
@@ -875,10 +913,8 @@ export const resolveChapterPages = async (chapterId) => {
       .map((m) => m[1])
       .filter((u) => !u.includes('/static/'));
 
-    // Route MangaPill CDN images through our allowlisted image proxy to inject required Referer
-    const proxiedImgs = rawImgs.map(
-      (imgUrl) => `/api/media/manga/image?p=mp&u=${encodeURIComponent(imgUrl)}`
-    );
+    // Route MangaPill CDN images through our signed image proxy to inject required Referer
+    const proxiedImgs = rawImgs.map((imgUrl) => signMangaImageUrl(imgUrl, 'mp'));
 
     const payload = {
       hash: chPath,
@@ -914,7 +950,7 @@ export const resolveChapterPages = async (chapterId) => {
 /**
  * Fetch an image safely from allowlisted manga CDN hosts with provider-appropriate Referer headers.
  */
-export const fetchProxiedMangaImage = async (rawUrl, providerCode = 'mp') => {
+export const fetchProxiedMangaImage = async (rawUrl, providerCode = 'mp', sig = '') => {
   let parsed;
   try {
     parsed = new URL(String(rawUrl || ''));
@@ -931,12 +967,35 @@ export const fetchProxiedMangaImage = async (rawUrl, providerCode = 'mp') => {
   }
 
   const host = parsed.hostname.toLowerCase();
-  const isIpOrLocal = host === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':');
-  const isAllowed = !isIpOrLocal && ALLOWED_PROXY_DOMAINS.some((dom) => host === dom || host.endsWith(`.${dom}`));
-  if (!isAllowed) {
+  const isPrivateOrLocal =
+    host === 'localhost' ||
+    host.includes(':') ||
+    /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(host);
+
+  if (isPrivateOrLocal) {
     const err = new Error('Untrusted image host');
     err.statusCode = 403;
     throw err;
+  }
+
+  const expectedSig = computeImageProxySig(String(rawUrl), String(providerCode));
+  const hasValidSig =
+    typeof sig === 'string' &&
+    sig.length === expectedSig.length &&
+    crypto.timingSafeEqual(Buffer.from(sig, 'utf8'), Buffer.from(expectedSig, 'utf8'));
+  const isAllowlistedDomain = ALLOWED_PROXY_DOMAINS.some((dom) => host === dom || host.endsWith(`.${dom}`));
+
+  if (!hasValidSig && !isAllowlistedDomain) {
+    const err = new Error('Untrusted image host');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const cacheKey = `${providerCode}|${parsed.toString()}`;
+  const cached = proxyImageCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.payload;
   }
 
   const refererMap = {
@@ -947,25 +1006,43 @@ export const fetchProxiedMangaImage = async (rawUrl, providerCode = 'mp') => {
   };
   const referer = refererMap[providerCode] || `${MANGAPILL_BASE}/`;
 
-  const response = await axios.get(parsed.toString(), {
-    responseType: 'arraybuffer',
-    headers: {
-      'User-Agent': BROWSER_UA,
-      Referer: referer,
-      Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
-    },
-    timeout: 10000
-  });
+  let response = null;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await axios.get(parsed.toString(), {
+        responseType: 'arraybuffer',
+        headers: {
+          'User-Agent': BROWSER_UA,
+          Referer: referer,
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+        },
+        timeout: 12000
+      });
+      if (response.status >= 200 && response.status < 300) break;
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+  }
 
-  const contentType = String(response.headers?.['content-type'] || 'image/jpeg').split(';')[0].trim();
-  if (!contentType.startsWith('image/')) {
+  if (!response || !response.data) {
+    const err = new Error(lastErr?.message || 'Upstream image request failed');
+    err.statusCode = 502;
+    throw err;
+  }
+
+  const buf = Buffer.from(response.data);
+  const detectedMime = sniffImageMimeType(buf, response.headers?.['content-type']);
+  if (!detectedMime) {
     const err = new Error('Upstream response is not an image');
     err.statusCode = 502;
     throw err;
   }
 
-  return {
-    buffer: Buffer.from(response.data),
-    contentType
-  };
+  const payload = { buffer: buf, contentType: detectedMime };
+  if (buf.length <= 2_500_000) {
+    setBoundedCache(proxyImageCache, cacheKey, payload, IMAGE_TTL_MS, 60);
+  }
+  return payload;
 };
