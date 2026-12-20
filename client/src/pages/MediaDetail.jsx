@@ -14,11 +14,12 @@ import SolidSelect from '../components/SolidSelect';
 import QualityBadge from '../components/QualityBadge';
 import { getMediaQuality } from '../utils/mediaQuality';
 import { recordContinueWatching, getSavedProgress } from '../utils/continueWatching';
+import { getMangaReadHistory, markMangaChapterRead, isChapterMarkedRead, isChapterLastRead } from '../utils/mangaProgress';
 import { formatMediaPoster, handlePosterError } from '../utils/posterFallback';
 import { STREAMING_SERVERS, DEFAULT_SERVER_KEY, normalizeServerKey, supportsDirectAnimeId, getEmbedStreamUrl } from '../utils/streamingServers';
 import { resolveDirectStream } from '../utils/streamResolver';
 import { fetchClientAniListDetail, fetchClientAniListMangaDetail, buildSyntheticAnimeEpisodes } from '../utils/liveAnime';
-import { Star, Heart, Tv, BookOpen, Loader2, Play, Users, Film, AlertTriangle, ShieldCheck, Layers, Clock, SkipForward, Pause, X, User, Server, RotateCcw, Zap } from 'lucide-react';
+import { Star, Heart, Tv, BookOpen, Loader2, Play, Users, Film, AlertTriangle, ShieldCheck, Layers, Clock, SkipForward, Pause, X, User, Server, RotateCcw, Zap, Globe, CheckCircle2, ArrowUpDown } from 'lucide-react';
 
 function CastAvatarCard({ member, onSelect, gridMode = false }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -130,6 +131,112 @@ export default function MediaDetail() {
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
   const [activeChapterTitle, setActiveChapterTitle] = useState('');
+  const [mangaLang, setMangaLang] = useState('en');
+  const [availableMangaLangs, setAvailableMangaLangs] = useState([{ code: 'en', label: 'English', isRaw: false }]);
+  const [mangaOriginalLang, setMangaOriginalLang] = useState('ja');
+  const [mangaChapterSource, setMangaChapterSource] = useState('');
+  const [chaptersLoading, setChaptersLoading] = useState(false);
+  const [chapterOrderDesc, setChapterOrderDesc] = useState(false);
+  const [mangaHistory, setMangaHistory] = useState(() => getMangaReadHistory(id));
+
+  useEffect(() => {
+    setMangaHistory(getMangaReadHistory(id, detail?.mangadex_id));
+  }, [id, type, detail?.mangadex_id]);
+
+  const formatChapterHeading = (ch) => {
+    if (!ch) return '';
+    const num = ch.chapter ?? '';
+    const rawTitle = String(ch.title || '').trim();
+    const defaultNumTitle = `Chapter ${num}`;
+    if (!rawTitle || rawTitle.toLowerCase() === defaultNumTitle.toLowerCase()) {
+      return defaultNumTitle;
+    }
+    return `Chapter ${num}: ${rawTitle}`;
+  };
+
+  const openMangaChapter = (chId, explicitTitle = '', explicitLang = mangaLang) => {
+    const chObj = chapters.find((c) => String(c.id) === String(chId));
+    const heading = explicitTitle || (chObj ? formatChapterHeading(chObj) : activeChapterTitle);
+    setActiveChapterId(chId);
+    if (heading) setActiveChapterTitle(heading);
+    if (chObj) {
+      const updated = markMangaChapterRead(id, detail?.mangadex_id, chObj, explicitLang);
+      setMangaHistory(updated);
+    }
+  };
+
+  const loadMangaChapters = async ({
+    sourceId,
+    targetLang = 'en',
+    detailObj = null,
+    autoSelectTarget = null
+  }) => {
+    const meta = detailObj || detail;
+    const effectiveSourceId = sourceId || meta?.mangadex_id || id;
+    if (!effectiveSourceId) return [];
+
+    setChaptersLoading(true);
+    try {
+      const alIdParam = String(id || '').startsWith('al_m_')
+        ? String(id)
+        : (meta?.anilist_id ? `al_m_${meta.anilist_id}` : '');
+      const altTitleParam = meta?.romaji_title || meta?.native_title || meta?.original_title || '';
+      const chaptersRes = await axios.get(`/api/media/manga/chapters/${encodeURIComponent(effectiveSourceId)}`, {
+        params: {
+          lang: targetLang,
+          title: meta?.title || '',
+          altTitle: altTitleParam,
+          alId: alIdParam
+        }
+      });
+
+      const payload = chaptersRes.data;
+      const chList = Array.isArray(payload)
+        ? payload
+        : (Array.isArray(payload?.chapters) ? payload.chapters : []);
+      const resolvedLang = payload?.language || (targetLang === 'raw' ? (payload?.originalLanguage || 'ja') : targetLang);
+      const origLang = payload?.originalLanguage || 'ja';
+      const langs = Array.isArray(payload?.availableLanguages) && payload.availableLanguages.length > 0
+        ? payload.availableLanguages
+        : [{ code: 'en', label: 'English', isRaw: false }];
+
+      setChapters(chList);
+      setMangaLang(resolvedLang);
+      setMangaOriginalLang(origLang);
+      setAvailableMangaLangs(langs);
+      setMangaChapterSource(payload?.source || '');
+
+      const canonicalMdId = payload?.mangadexId || meta?.mangadex_id;
+      setMangaHistory(getMangaReadHistory(id, canonicalMdId));
+
+      if (autoSelectTarget && chList.length > 0) {
+        const found = chList.find(
+          (c) => String(c.id) === String(autoSelectTarget) || String(c.chapter) === String(autoSelectTarget)
+        );
+        if (found) {
+          setActiveChapterId(found.id);
+          setActiveChapterTitle(formatChapterHeading(found));
+          setMangaHistory(markMangaChapterRead(id, canonicalMdId, found, resolvedLang));
+        }
+      }
+      return chList;
+    } catch (chErr) {
+      console.warn('Failed to load manga chapters list:', chErr.message);
+      setChapters([]);
+      return [];
+    } finally {
+      setChaptersLoading(false);
+    }
+  };
+
+  const handleMangaLanguageChange = async (nextLang) => {
+    setMangaLang(nextLang);
+    await loadMangaChapters({
+      sourceId: detail?.mangadex_id || id,
+      targetLang: nextLang,
+      detailObj: detail
+    });
+  };
   
   // Section refs for auto-scrolling on continue watching / resume
   const playerSectionRef = useRef(null);
@@ -302,30 +409,17 @@ export default function MediaDetail() {
           setPlaybackMode('solo-embed');
         }
 
-        // If manga, fetch chapters list (supporting mapped MangaDex ID if entered via AniList relation/upcoming ID)
+        // If manga, fetch chapters list across MangaDex (all languages) + WeebCentral English backfill
         if (type === 'manga') {
           const chapterSourceId = detailData.mangadex_id || id;
-          const isMangaDexUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(chapterSourceId));
-          if (isMangaDexUuid) {
-            try {
-              const chaptersRes = await axios.get(`/api/media/manga/chapters/${chapterSourceId}`);
-              const chList = chaptersRes.data || [];
-              setChapters(chList);
-              const targetChapter = urlChapter || (urlPlay === 'true' ? savedProgress?.chapter_id : null);
-              if (targetChapter && chList.length > 0) {
-                const found = chList.find(c => String(c.id) === String(targetChapter) || String(c.chapter) === String(targetChapter));
-                if (found) {
-                  setActiveChapterId(found.id);
-                  setActiveChapterTitle(`Chapter ${found.chapter}${found.title ? `: ${found.title}` : ''}`);
-                }
-              }
-            } catch (chErr) {
-              console.warn('Failed to load manga chapters list:', chErr.message);
-              setChapters([]);
-            }
-          } else {
-            setChapters([]);
-          }
+          const targetChapter = urlChapter || (urlPlay === 'true' ? savedProgress?.chapter_id : null);
+          setMangaLang('en');
+          await loadMangaChapters({
+            sourceId: chapterSourceId,
+            targetLang: 'en',
+            detailObj: detailData,
+            autoSelectTarget: targetChapter
+          });
         }
 
         // If logged in, check watchlist
@@ -1673,75 +1767,227 @@ export default function MediaDetail() {
       )}
 
       {/* Manga Chapters List (Manga content) */}
-      {type === 'manga' && (
-        <section ref={mangaSectionRef} id="syncstream-manga-section" className="space-y-6 scroll-mt-24">
-          <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2 font-outfit">
-            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-accentCyan" />
-            MangaDex Chapters Directory
-          </h2>
+      {type === 'manga' && (() => {
+        const chronologicalChapters = [...chapters].sort((a, b) => {
+          const na = parseFloat(a?.chapter);
+          const nb = parseFloat(b?.chapter);
+          if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+          return String(a?.chapter || '').localeCompare(String(b?.chapter || ''), undefined, { numeric: true });
+        });
+        const displayedChapters = chapterOrderDesc
+          ? [...chronologicalChapters].reverse()
+          : chronologicalChapters;
+        const readCount = chronologicalChapters.filter((ch) => isChapterMarkedRead(mangaHistory, ch)).length;
+        const resumeChapter = chronologicalChapters.find((ch) => isChapterLastRead(mangaHistory, ch))
+          || (chronologicalChapters.length > 0 ? chronologicalChapters[0] : null);
+        const hasLastRead = chronologicalChapters.some((ch) => isChapterLastRead(mangaHistory, ch));
+        const langOptions = (availableMangaLangs || []).map((item) => {
+          const code = typeof item === 'string' ? item : item.code;
+          const label = typeof item === 'string'
+            ? code.toUpperCase()
+            : item.label;
+          return { value: code, label };
+        });
+        const hasRawOption = langOptions.some((o) => o.value === mangaOriginalLang);
+        if (mangaOriginalLang && !hasRawOption) {
+          const rawNames = { ja: 'Japanese (Raw)', ko: 'Korean (Raw)', zh: 'Chinese (Raw)' };
+          langOptions.push({
+            value: mangaOriginalLang,
+            label: rawNames[mangaOriginalLang] || `${mangaOriginalLang.toUpperCase()} (Raw)`
+          });
+        }
+        const currentLangLabel = langOptions.find((l) => l.value === mangaLang)?.label || mangaLang.toUpperCase();
 
-          {activeChapterId ? (
-            /* Render Reader inline */
-            <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-darkBorder pb-3 flex-wrap gap-2">
-                <h3 className="font-semibold text-base sm:text-lg text-accentCyan truncate min-w-0 flex-1">
-                  Reading: {activeChapterTitle}
-                </h3>
-                <button
-                  onClick={() => {
+        return (
+          <section ref={mangaSectionRef} id="syncstream-manga-section" className="space-y-5 scroll-mt-24">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2 font-outfit">
+                  <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-accentCyan" />
+                  Chapters Directory
+                </h2>
+                {chronologicalChapters.length > 0 && (
+                  <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/12 text-[11px] font-semibold text-gray-200">
+                    {chronologicalChapters.length} Ch.{readCount > 0 ? ` • ${readCount} Read` : ''}
+                  </span>
+                )}
+                {mangaChapterSource && (
+                  <span className="px-2.5 py-1 rounded-full bg-accentCyan/15 border border-accentCyan/35 text-[11px] font-bold text-accentCyan">
+                    {mangaChapterSource}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!activeChapterId && resumeChapter && (
+                  <button
+                    type="button"
+                    onClick={() => openMangaChapter(resumeChapter.id, formatChapterHeading(resumeChapter))}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accentCyan text-darkBg hover:opacity-95 text-xs font-black transition cursor-pointer shadow-sm"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    {hasLastRead ? `Continue Ch. ${resumeChapter.chapter}` : `Start Ch. ${resumeChapter.chapter}`}
+                  </button>
+                )}
+
+                <div className="flex items-center gap-1.5 bg-darkCard/90 border border-white/15 rounded-xl pl-2.5 pr-1 py-0.5">
+                  <Globe className="w-3.5 h-3.5 text-accentCyan shrink-0" />
+                  <span className="text-[11px] text-gray-400 font-semibold hidden sm:inline">Language:</span>
+                  <SolidSelect
+                    value={mangaLang}
+                    onChange={async (nextLang) => {
+                      const prevCh = chronologicalChapters.find((c) => String(c.id) === String(activeChapterId));
+                      await handleMangaLanguageChange(nextLang);
+                      if (activeChapterId && prevCh) {
+                        setActiveChapterId(null);
+                        setActiveChapterTitle('');
+                      }
+                    }}
+                    options={langOptions.length > 0 ? langOptions : [{ value: 'en', label: 'English' }]}
+                    className="min-w-[130px] sm:min-w-[155px]"
+                  />
+                </div>
+
+                {!activeChapterId && chronologicalChapters.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setChapterOrderDesc((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-darkCard border border-white/15 hover:border-white/30 text-xs font-semibold text-gray-200 transition cursor-pointer"
+                    title="Toggle chapter list sort order"
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-accentCyan" />
+                    {chapterOrderDesc ? 'Newest First' : 'Oldest First'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {activeChapterId ? (
+              /* Render Reader inline */
+              <div className="space-y-4">
+                <div className="flex items-center justify-between border-b border-darkBorder pb-3 flex-wrap gap-2">
+                  <h3 className="font-semibold text-base sm:text-lg text-accentCyan truncate min-w-0 flex-1">
+                    Reading ({currentLangLabel}): {activeChapterTitle}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChapterId(null);
+                      setActiveChapterTitle('');
+                    }}
+                    className="px-3 sm:px-4 py-1.5 sm:py-2 bg-darkCard border border-darkBorder hover:border-white/25 rounded-xl text-xs font-semibold text-gray-200 transition shrink-0 cursor-pointer"
+                  >
+                    Close Reader &amp; View Chapters
+                  </button>
+                </div>
+
+                <MangaReader
+                  chapterId={activeChapterId}
+                  chapters={chronologicalChapters}
+                  readChapterIds={mangaHistory.readIds}
+                  readChapterNumbers={mangaHistory.readNumbers}
+                  lastChapterId={mangaHistory.lastChapterId}
+                  lastChapterNumber={mangaHistory.lastChapterNumber}
+                  onChapterSelect={(chId, chTitle) => openMangaChapter(chId, chTitle, mangaLang)}
+                  onChapterComplete={() => {
                     setActiveChapterId(null);
                     setActiveChapterTitle('');
                   }}
-                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-darkCard border border-darkBorder hover:border-white/20 rounded-xl text-xs font-semibold text-gray-200 transition shrink-0"
-                >
-                  Close Reader &amp; View Chapters
-                </button>
+                />
               </div>
-              
-              <MangaReader 
-                chapterId={activeChapterId} 
-                chapters={chapters}
-                onChapterSelect={(chId, chTitle) => {
-                  setActiveChapterId(chId);
-                  setActiveChapterTitle(chTitle);
-                }}
-                onChapterComplete={() => {
-                  setActiveChapterId(null);
-                  setActiveChapterTitle('');
-                }}
-              />
-            </div>
-          ) : (
-            /* Renders grid of chapters */
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 max-h-[420px] overflow-y-auto pr-2">
-              {chapters.length === 0 ? (
-                <div className="col-span-full py-8 text-center text-gray-300 border border-dashed border-white/15 rounded-2xl bg-darkCard/60">
-                  No English chapters found for this manga.
-                </div>
-              ) : (
-                chapters.map((ch) => (
-                  <button
-                    key={ch.id}
-                    onClick={() => {
-                      setActiveChapterId(ch.id);
-                      setActiveChapterTitle(`Chapter ${ch.chapter}: ${ch.title}`);
-                    }}
-                    className="bg-white/[0.04] border border-white/12 hover:border-accentCyan/50 hover:bg-white/[0.08] text-left p-3 sm:p-4 rounded-xl flex items-center justify-between group shadow-md transition active:scale-95 cursor-pointer"
-                  >
-                    <div className="space-y-1 min-w-0 flex-1 pr-2">
-                      <p className="text-xs font-black text-accentCyan">Chapter {ch.chapter}</p>
-                      <p className="text-xs sm:text-sm font-bold text-white truncate">
-                        {ch.title}
-                      </p>
+            ) : chaptersLoading ? (
+              <div className="py-14 flex flex-col items-center justify-center gap-3 border border-white/10 rounded-2xl bg-darkCard/50">
+                <Loader2 className="w-7 h-7 animate-spin text-accentCyan" />
+                <p className="text-xs sm:text-sm text-gray-300 font-medium">Loading {currentLangLabel} chapters...</p>
+              </div>
+            ) : (
+              /* Renders grid of chapters with read & grey highlight markers */
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 max-h-[460px] overflow-y-auto pr-1 sm:pr-2">
+                {displayedChapters.length === 0 ? (
+                  <div className="col-span-full py-8 px-4 text-center text-gray-300 border border-dashed border-white/15 rounded-2xl bg-darkCard/60 space-y-3">
+                    <p className="text-sm font-medium">No chapters found in {currentLangLabel} for this manga.</p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {mangaLang !== 'en' && (
+                        <button
+                          type="button"
+                          onClick={() => handleMangaLanguageChange('en')}
+                          className="px-3 py-1.5 rounded-lg bg-accentCyan text-darkBg text-xs font-bold cursor-pointer"
+                        >
+                          Switch to English
+                        </button>
+                      )}
+                      {langOptions
+                        .filter((o) => o.value !== mangaLang && o.value !== 'en')
+                        .slice(0, 3)
+                        .map((o) => (
+                          <button
+                            key={o.value}
+                            type="button"
+                            onClick={() => handleMangaLanguageChange(o.value)}
+                            className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-semibold cursor-pointer"
+                          >
+                            Try {o.label}
+                          </button>
+                        ))}
                     </div>
-                    <Play className="w-4 h-4 text-accentCyan group-hover:scale-110 transition-transform fill-current shrink-0" />
-                  </button>
-                ))
-              )}
-            </div>
-          )}
-        </section>
-      )}
+                  </div>
+                ) : (
+                  displayedChapters.map((ch) => {
+                    const isRead = isChapterMarkedRead(mangaHistory, ch);
+                    const isLastRead = isChapterLastRead(mangaHistory, ch);
+                    const heading = formatChapterHeading(ch);
+
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        data-read={isRead ? 'true' : 'false'}
+                        data-last-read={isLastRead ? 'true' : 'false'}
+                        onClick={() => openMangaChapter(ch.id, heading, mangaLang)}
+                        className={
+                          isLastRead
+                            ? 'bg-zinc-700/75 border-2 border-zinc-400 hover:border-zinc-200 hover:bg-zinc-700/90 text-left p-3 sm:p-4 rounded-xl flex items-center justify-between group shadow-md transition active:scale-95 cursor-pointer'
+                            : isRead
+                              ? 'bg-zinc-800/80 border border-zinc-600/60 hover:border-zinc-400 hover:bg-zinc-800 text-left p-3 sm:p-4 rounded-xl flex items-center justify-between group transition active:scale-95 cursor-pointer opacity-80 hover:opacity-100'
+                              : 'bg-white/[0.05] border border-white/15 hover:border-accentCyan/60 hover:bg-white/[0.09] text-left p-3 sm:p-4 rounded-xl flex items-center justify-between group shadow-md transition active:scale-95 cursor-pointer'
+                        }
+                      >
+                        <div className="space-y-1.5 min-w-0 flex-1 pr-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className={`text-xs font-black ${isRead ? 'text-zinc-300' : 'text-accentCyan'}`}>
+                              Chapter {ch.chapter}
+                            </p>
+                            {isLastRead && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-500/80 border border-zinc-300/60 text-[10px] font-bold text-white">
+                                <Clock className="w-2.5 h-2.5" />
+                                Last Read
+                              </span>
+                            )}
+                            {isRead && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-700 border border-zinc-500/50 text-[10px] font-semibold text-zinc-200">
+                                <CheckCircle2 className="w-2.5 h-2.5 text-zinc-300" />
+                                Read
+                              </span>
+                            )}
+                          </div>
+                          <p className={`text-xs sm:text-sm font-bold truncate ${isRead ? 'text-zinc-400' : 'text-white'}`}>
+                            {ch.title || `Chapter ${ch.chapter}`}
+                          </p>
+                        </div>
+                        {isRead ? (
+                          <CheckCircle2 className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-110 ${isLastRead ? 'text-zinc-100' : 'text-zinc-400'}`} />
+                        ) : (
+                          <Play className="w-4 h-4 text-accentCyan group-hover:scale-110 transition-transform fill-current shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* ── Interactive Cast & Crew Avatar Carousel Glint ── */}
       {detail.cast && detail.cast.length > 0 && (() => {

@@ -19,6 +19,7 @@ import {
   enrichMediaQualityList
 } from '../utils/mediaQualityResolver.js';
 import { resolveAnimeTmdbMapping } from '../utils/animeTmdbMapper.js';
+import { resolveMangaChaptersDirectory, resolveChapterPages } from '../utils/mangaChapters.js';
 
 dotenv.config();
 
@@ -2812,86 +2813,33 @@ export const getTvSeason = async (req, res) => {
   }
 };
 
-// 4. MangaDex Chapter Feed lookup
+// 4. Multi-Language Manga Chapters Directory (English with WeebCentral backfill + Raw/Alt languages)
 export const getMangaChapters = async (req, res) => {
   const { id } = req.params;
-
-  // Non-UUID IDs (e.g., AniList upcoming manga with no MangaDex entry yet) have no chapter feed
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ''))) {
-    return res.json([]);
-  }
+  const { lang = 'en', title = '', altTitle = '', alId = '' } = req.query;
 
   try {
-    // Fetch all English chapters natively using pagination to bypass the 500 limit
-    let allFeedData = [];
-    let offset = 0;
-    const limit = 500;
-    
-    while (offset < 5000) {
-      const feedRes = await axios.get(`https://api.mangadex.org/manga/${id}/feed`, {
-        params: {
-          'translatedLanguage[]': 'en',
-          'limit': limit,
-          'offset': offset,
-          'order[chapter]': 'asc',
-          'order[volume]': 'asc'
-        },
-        validateStatus: (s) => s < 500
-      });
-
-      if (feedRes.status === 400 || feedRes.status === 404 || !feedRes.data?.data) {
-        break;
-      }
-
-      allFeedData.push(...feedRes.data.data);
-      
-      if (offset + limit >= feedRes.data.total) {
-        break; // Reached the end
-      }
-      
-      offset += limit;
-      await new Promise(r => setTimeout(r, 200)); // Respect MangaDex 5 req/s rate limit
-    }
-
-    // Deduplicate chapters to avoid multiple uploads of the same chapter number by different groups
-    const uniqueChapters = [];
-    const seenChapters = new Set();
-
-    for (const ch of allFeedData) {
-      const chNum = ch.attributes.chapter || '0';
-      if (!seenChapters.has(chNum)) {
-        seenChapters.add(chNum);
-        uniqueChapters.push({
-          id: ch.id,
-          chapter: chNum,
-          title: ch.attributes.title || `Chapter ${chNum}`,
-          volume: ch.attributes.volume,
-          publishAt: ch.attributes.publishAt
-        });
-      }
-    }
-
-    res.json(uniqueChapters);
+    const data = await resolveMangaChaptersDirectory({
+      id,
+      lang,
+      title,
+      altTitle,
+      alId
+    });
+    res.json(data);
   } catch (error) {
     console.error('[Media Controller Manga Chapters Error]:', error.message);
     res.status(500).json({ error: 'Failed to load chapter list.' });
   }
 };
 
-// 5. MangaDex Chapter Pages details
+// 5. Fast & HQ Chapter Pages Resolver (MangaDex DataSaver/HQ + WeebCentral)
 export const getMangaPages = async (req, res) => {
   const { chapterId } = req.params;
 
   try {
-    const pagesRes = await axios.get(`https://api.mangadex.org/at-home/server/${chapterId}`);
-    const { baseUrl, chapter } = pagesRes.data;
-
-    // Build the high-resolution images list
-    const images = chapter.data.map(fileName => `${baseUrl}/data/${chapter.hash}/${fileName}`);
-    res.json({
-      hash: chapter.hash,
-      pages: images
-    });
+    const data = await resolveChapterPages(chapterId);
+    res.json(data);
   } catch (error) {
     console.error('[Media Controller Manga Pages Error]:', error.message);
     res.status(500).json({ error: 'Failed to load chapter pages.' });

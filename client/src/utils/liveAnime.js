@@ -1636,9 +1636,10 @@ export const searchClientLiveAniListManga = async ({
   }
 };
 
-// Helper: Resolve MangaDex UUID for a live AniList manga title so chapters load seamlessly in MangaReader
-const resolveMangaDexIdForTitle = async (titleEnglish, titleRomaji) => {
+// Helper: Resolve MangaDex UUID for a live AniList manga title (direct CORS lookup + exact/AniList link matching)
+const resolveMangaDexIdForTitle = async (titleEnglish, titleRomaji, alId = '') => {
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const cleanAl = String(alId || '').replace(/^al_m_/i, '').replace(/^al_/i, '');
   const candidates = [];
   [titleEnglish, titleRomaji].forEach((t) => {
     if (t && t.trim().length >= 2 && !candidates.includes(t.trim())) {
@@ -1646,10 +1647,48 @@ const resolveMangaDexIdForTitle = async (titleEnglish, titleRomaji) => {
     }
   });
 
+  const normT = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
   for (const q of candidates.slice(0, 2)) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(
+        `https://api.mangadex.org/manga?title=${encodeURIComponent(q)}&limit=10`,
+        { signal: controller.signal }
+      );
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        const payload = await res.json();
+        const list = payload?.data || [];
+        if (cleanAl) {
+          const alHit = list.find((m) => String(m?.attributes?.links?.al || '') === cleanAl);
+          if (alHit?.id && UUID_RE.test(alHit.id)) return alHit.id;
+        }
+        const nQ = normT(q);
+        const exactHit = list.find((m) => {
+          const titles = [
+            m?.attributes?.title?.en,
+            ...Object.values(m?.attributes?.title || {}),
+            ...(m?.attributes?.altTitles || []).flatMap((o) => Object.values(o || {}))
+          ];
+          return titles.some((t) => normT(t) === nQ);
+        });
+        if (exactHit?.id && UUID_RE.test(exactHit.id)) return exactHit.id;
+        if (list[0]?.id && UUID_RE.test(list[0].id)) return list[0].id;
+      }
+    } catch {
+      // Fallback to local backend search if direct MangaDex call failed
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
       const res = await fetch(
         `/api/media/search?type=manga&query=${encodeURIComponent(q)}&page=1`,
         { signal: controller.signal }
@@ -1760,7 +1799,7 @@ export const fetchClientAniListMangaDetail = async (rawId) => {
     const formatLabel = getMangaFormatLabel(m);
 
     // Resolve MangaDex UUID so readable chapters load automatically
-    const mangadexId = await resolveMangaDexIdForTitle(m.title?.english, m.title?.romaji);
+    const mangadexId = await resolveMangaDexIdForTitle(m.title?.english, m.title?.romaji, m.id);
 
     const cast = [];
     const seenPeople = new Set();
@@ -1825,6 +1864,8 @@ export const fetchClientAniListMangaDetail = async (rawId) => {
       mal_id: m.idMal || null,
       mangadex_id: mangadexId || null,
       title: fullTitle,
+      romaji_title: m.title?.romaji || null,
+      native_title: m.title?.native || null,
       name: fullTitle,
       overview: m.description ? m.description.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim() : 'No description available.',
       poster_path: currentPoster,
