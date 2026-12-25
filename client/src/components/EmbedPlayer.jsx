@@ -1,13 +1,43 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2, MonitorOff, HelpCircle, ShieldCheck, Maximize, Minimize } from 'lucide-react';
+import { Loader2, MonitorOff, Maximize, Minimize, Keyboard } from 'lucide-react';
+import { isEditableKeyboardTarget, resolvePlayerKeyAction, dispatchEmbedPostMessage } from '../utils/playerShortcuts';
 
 export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEvent = null, onProgressUpdate = null }) {
   const [loading, setLoading] = useState(true);
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [keyOsd, setKeyOsd] = useState(null);
 
-  // PostMessage listener for external streaming embeds (VidLink, VidFast, Playerjs, Plyr)
+  const isPlayingRef = useRef(true);
+  const isMutedRef = useRef(false);
+  const volumeRef = useRef(1);
+  const trackedTimeRef = useRef(Number(initialTime) || 0);
+  const keyOsdTimerRef = useRef(null);
+  const keyHandlersRef = useRef(null);
+
+  const showOsd = (label) => {
+    setKeyOsd({ label, key: Date.now() });
+    if (keyOsdTimerRef.current) clearTimeout(keyOsdTimerRef.current);
+    keyOsdTimerRef.current = setTimeout(() => setKeyOsd(null), 950);
+  };
+
+  useEffect(() => {
+    trackedTimeRef.current = Number(initialTime) || 0;
+  }, [initialTime, embedUrl]);
+
+  // Keep lightweight estimated playback clock when actively viewing embed so ±10s relay has an accurate baseline
+  useEffect(() => {
+    if (!embedUrl) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible' && isPlayingRef.current) {
+        trackedTimeRef.current += 1;
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [embedUrl]);
+
+  // PostMessage listener for external streaming embeds (Playerjs, Plyr, JW, Artplayer, custom)
   useEffect(() => {
     const handleWindowMessage = (e) => {
       try {
@@ -17,14 +47,20 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
         }
         if (!payload) return;
 
-        // VidLink / VidFast / JW / Playerjs time extraction
+        const evtName = String(payload.event || payload.type || payload.data?.event || '').toLowerCase();
+        if (evtName === 'play' || evtName === 'playing') isPlayingRef.current = true;
+        if (evtName === 'pause' || evtName === 'paused') isPlayingRef.current = false;
+
         const timeVal = payload.currentTime ?? payload.time ?? payload.progress ?? payload.data?.currentTime ?? payload.data?.time;
         const durVal = payload.duration ?? payload.data?.duration;
 
-        if (typeof timeVal === 'number' && timeVal >= 0 && onProgressUpdate) {
-          onProgressUpdate(Math.floor(timeVal), durVal ? Math.floor(durVal) : 0);
+        if (typeof timeVal === 'number' && timeVal >= 0) {
+          trackedTimeRef.current = Math.floor(timeVal);
+          if (onProgressUpdate) {
+            onProgressUpdate(Math.floor(timeVal), durVal ? Math.floor(durVal) : 0);
+          }
         }
-      } catch (err) {
+      } catch {
         // Silently ignore non-JSON messages
       }
     };
@@ -33,11 +69,11 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     return () => window.removeEventListener('message', handleWindowMessage);
   }, [onProgressUpdate]);
 
-  // Trigger matrix shutter overlay whenever stream source / server changes
-  // With 2.0s safety timeout so loading screen never gets stuck
+  // Trigger clean loading overlay whenever stream source / server changes (with 2.0s safety timeout)
   useEffect(() => {
     if (embedUrl) {
       setLoading(true);
+      isPlayingRef.current = true;
       const safetyTimer = setTimeout(() => {
         setLoading(false);
       }, 2000);
@@ -45,28 +81,21 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     }
   }, [embedUrl]);
 
-  // Relay playback synchronization commands (Play, Pause, Seek) to embed iframe
+  // Relay Watch Party playback synchronization commands (Play, Pause, Seek) to embed iframe
   useEffect(() => {
     if (!syncEvent || !iframeRef.current?.contentWindow) return;
-    try {
-      const cw = iframeRef.current.contentWindow;
-      const { event, time } = syncEvent;
+    const cw = iframeRef.current.contentWindow;
+    const { event, time } = syncEvent;
 
-      if (event === 'play') {
-        cw.postMessage({ type: 'MEDIA_PLAY' }, '*');
-        cw.postMessage({ type: 'PLAYER_EVENT', data: { event: 'play' } }, '*');
-        cw.postMessage('{"event":"play"}', '*');
-      } else if (event === 'pause') {
-        cw.postMessage({ type: 'MEDIA_PAUSE' }, '*');
-        cw.postMessage({ type: 'PLAYER_EVENT', data: { event: 'pause' } }, '*');
-        cw.postMessage('{"event":"pause"}', '*');
-      } else if (event === 'seek' && typeof time === 'number') {
-        cw.postMessage({ type: 'MEDIA_SEEK', time }, '*');
-        cw.postMessage({ type: 'PLAYER_EVENT', data: { event: 'seek', time } }, '*');
-        cw.postMessage(JSON.stringify({ event: 'seek', time }), '*');
-      }
-    } catch (err) {
-      // Ignored for cross-origin safety
+    if (event === 'play') {
+      isPlayingRef.current = true;
+      dispatchEmbedPostMessage(cw, 'play');
+    } else if (event === 'pause') {
+      isPlayingRef.current = false;
+      dispatchEmbedPostMessage(cw, 'pause');
+    } else if (event === 'seek' && typeof time === 'number') {
+      trackedTimeRef.current = Math.max(0, time);
+      dispatchEmbedPostMessage(cw, 'seek', { time, delta: 0 });
     }
   }, [syncEvent]);
 
@@ -91,24 +120,92 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
       if (containerRef.current.requestFullscreen) {
-        containerRef.current.requestFullscreen().catch(err => console.error(err));
+        containerRef.current.requestFullscreen().catch((err) => console.error(err));
       } else if (containerRef.current.webkitRequestFullscreen) {
         containerRef.current.webkitRequestFullscreen();
       } else if (containerRef.current.msRequestFullscreen) {
         containerRef.current.msRequestFullscreen();
       }
+      showOsd('Fullscreen');
     } else {
       if (document.exitFullscreen) {
-        document.exitFullscreen().catch(err => console.error(err));
+        document.exitFullscreen().catch((err) => console.error(err));
       } else if (document.webkitExitFullscreen) {
         document.webkitExitFullscreen();
       } else if (document.msExitFullscreen) {
         document.msExitFullscreen();
       }
+      showOsd('Exit Fullscreen');
     }
   };
 
-  // ── Redirect & Popup Neutralizer ──────────────────────────────────────────
+  keyHandlersRef.current = {
+    handleKeyAction: (action) => {
+      const cw = iframeRef.current?.contentWindow;
+
+      if (action.type === 'toggle_fullscreen') {
+        toggleFullscreen();
+        return;
+      }
+
+      if (action.type === 'toggle_play') {
+        const nextPlay = !isPlayingRef.current;
+        isPlayingRef.current = nextPlay;
+        dispatchEmbedPostMessage(cw, nextPlay ? 'play' : 'pause');
+        showOsd(nextPlay ? 'Play' : 'Pause');
+        return;
+      }
+
+      if (action.type === 'seek_relative') {
+        const nextTime = Math.max(0, trackedTimeRef.current + action.delta);
+        trackedTimeRef.current = nextTime;
+        dispatchEmbedPostMessage(cw, 'seek', { time: nextTime, delta: action.delta });
+        showOsd(action.delta < 0 ? `Rewind ${action.delta}s` : `Forward +${action.delta}s`);
+        return;
+      }
+
+      if (action.type === 'toggle_mute') {
+        const nextMute = !isMutedRef.current;
+        isMutedRef.current = nextMute;
+        dispatchEmbedPostMessage(cw, 'mute', nextMute);
+        showOsd(nextMute ? 'Muted' : 'Unmuted');
+        return;
+      }
+
+      if (action.type === 'volume_delta') {
+        const nextVol = Math.max(0, Math.min(1, Math.round(((isMutedRef.current ? 0 : volumeRef.current) + action.delta) * 100) / 100));
+        volumeRef.current = nextVol;
+        isMutedRef.current = nextVol === 0;
+        dispatchEmbedPostMessage(cw, 'volume', nextVol);
+        showOsd(`Volume ${Math.round(nextVol * 100)}%`);
+      }
+    }
+  };
+
+  // Global keyboard handler when focus is on parent window:
+  // 1) Prevents Space/Arrow page scrolling across ALL 10 servers
+  // 2) Relays playback/seek/volume postMessage commands + handles F Fullscreen
+  // 3) Preserves focus inside iframe when user interacts inside the embed (no blur-stealing)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!embedUrl || !containerRef.current || isEditableKeyboardTarget(e.target, containerRef.current)) return;
+      const action = resolvePlayerKeyAction(e, e.target);
+      if (!action) return;
+      if (!['toggle_fullscreen', 'toggle_play', 'seek_relative', 'toggle_mute', 'volume_delta'].includes(action.type)) {
+        return;
+      }
+      e.preventDefault();
+      keyHandlersRef.current?.handleKeyAction(action);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (keyOsdTimerRef.current) clearTimeout(keyOsdTimerRef.current);
+    };
+  }, [embedUrl]);
+
+  // ── Redirect & Popup Neutralizer (without stealing keyboard focus from video iframe) ──
   useEffect(() => {
     const originalOpen = window.open;
     const dummyWindow = {
@@ -127,7 +224,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
       };
     } catch {}
 
-    // 2. Prevent top-level navigation / pushState hijacking
     const originalPushState = window.history.pushState.bind(window.history);
     const originalReplaceState = window.history.replaceState.bind(window.history);
 
@@ -151,7 +247,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
       };
     } catch {}
 
-    // 3. Navigation API trap (Intercepts cross-origin top navigation & mobile app intents)
     const handleNavigation = (e) => {
       try {
         const dest = e.destination?.url;
@@ -162,7 +257,7 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
             e.preventDefault();
           }
         }
-      } catch (err) {
+      } catch {
         // Ignored
       }
     };
@@ -171,7 +266,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
       window.navigation.addEventListener('navigate', handleNavigation);
     }
 
-    // 4. Safe beforeunload guard against external top.location navigation
     let isUserNavigating = false;
     const handleDocClick = (e) => {
       const a = e.target.closest('a');
@@ -191,18 +285,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    // 5. Anti-blur trap (prevents mobile background popunder focus theft)
-    const handleWindowBlur = () => {
-      if (document.activeElement === iframeRef.current) {
-        setTimeout(() => {
-          try {
-            window.focus();
-          } catch (err) {}
-        }, 80);
-      }
-    };
-    window.addEventListener('blur', handleWindowBlur);
-
     return () => {
       try {
         window.open = originalOpen;
@@ -214,7 +296,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
       }
       document.removeEventListener('click', handleDocClick, true);
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      window.removeEventListener('blur', handleWindowBlur);
     };
   }, []);
 
@@ -229,14 +310,29 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
   }
 
   return (
-    <div 
+    <div
       ref={containerRef}
-      className={`relative w-full ${isFullscreen ? 'h-screen' : 'aspect-video'} rounded-2xl overflow-hidden bg-black border border-darkBorder shadow-2xl transition-all duration-300 group`}
+      tabIndex={0}
+      className={`relative w-full ${isFullscreen ? 'h-screen' : 'aspect-video'} rounded-2xl overflow-hidden bg-black border border-darkBorder shadow-2xl transition-all duration-300 group focus:outline-none`}
     >
+      {/* Keyboard Shortcut Feedback Pill (OSD) */}
+      {keyOsd && (
+        <div
+          key={keyOsd.key}
+          aria-live="polite"
+          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-accentCyan/40 text-xs sm:text-sm font-bold text-white shadow-xl"
+        >
+          {keyOsd.label}
+        </div>
+      )}
+
       {/* High-End Clean Loading Overlay */}
       {loading && (
-        <div 
-          onClick={() => setLoading(false)}
+        <div
+          onClick={() => {
+            setLoading(false);
+            try { iframeRef.current?.focus(); } catch {}
+          }}
           className="absolute inset-0 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center gap-3 z-10 select-none cursor-pointer"
           title="Click to dismiss overlay"
         >
@@ -271,10 +367,19 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
 
       {/* Floating Controls Bar (Top Right) */}
       <div className="absolute top-3 right-3 z-30 flex items-center gap-2">
+        <div
+          title="Player shortcuts: Space/K Play-Pause, Left/Right or J/L Seek ±10s, M Mute, F Fullscreen"
+          className="hidden md:flex items-center gap-1.5 bg-black/70 text-gray-300 px-2.5 py-1.5 rounded-xl backdrop-blur-md border border-white/10 text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+        >
+          <Keyboard className="w-3.5 h-3.5 text-accentCyan" />
+          <span>Space • ←/→ 10s • M • F</span>
+        </div>
+
         {/* Fullscreen Button */}
         <button
+          type="button"
           onClick={toggleFullscreen}
-          title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Enter Fullscreen'}
+          title={isFullscreen ? 'Exit Fullscreen (F / Esc)' : 'Enter Fullscreen (F)'}
           className="bg-black/70 hover:bg-black/90 text-gray-300 hover:text-white p-2 rounded-xl backdrop-blur-md border border-white/10 shadow-lg transition hover:scale-105 active:scale-95 cursor-pointer"
         >
           {isFullscreen ? (
@@ -287,4 +392,3 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     </div>
   );
 }
-

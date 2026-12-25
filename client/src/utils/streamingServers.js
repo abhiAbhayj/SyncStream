@@ -11,12 +11,12 @@ const KNOWN_SERVER_KEYS = new Set([
   'twoembed',
   'primesrc',
   'nxsha',
-  'rivestream',
+  'cinesrc',
   'zxcstream',
   'nontongo',
   'framextv',
   'fourmovie',
-  'vumeto',
+  'cinevu',
   'atlantic'
 ]);
 
@@ -28,21 +28,19 @@ export const normalizeServerKey = (serverKey) => {
   if (key === 'twoembed') return 'twoembed';
   if (key === 'primesrc' || key === 'prime') return 'primesrc';
   if (key === 'nxsha' || key === 'nx') return 'nxsha';
-  if (key === 'rivestream' || key === 'rive') return 'rivestream';
+  if (key === 'cinesrc' || key === 'rivestream' || key === 'rive') return 'cinesrc';
   if (key === 'zxcstream' || key === 'zxc') return 'zxcstream';
   if (key === 'nontongo' || key === 'nontongowin' || key === 'nontongoorg') return 'nontongo';
   if (key === 'framextv' || key === 'framex') return 'framextv';
   if (key === 'fourmovie' || key === '4movie') return 'fourmovie';
-  if (key === 'vumeto') return 'vumeto';
+  if (key === 'cinevu' || key === 'vumeto' || key === 'velarium' || key === 'velariumcc') return 'cinevu';
   if (key === 'atlantic' || key === 'atlanticst' || key === 'atlanticbz') return 'atlantic';
 
   // Legacy mappings: map old / deprecated / broken server keys cleanly into active working servers
   if (key === 'twoembedskin' || key === 'twoembedbiz') return 'twoembed';
-  if (key === 'velarium' || key === 'velariumcc') return 'vumeto';
   if (key === 'peachify' || key === 'peach' || key === 'cinemaos' || key === 'moviesapi') return 'primesrc';
   if (key === 'anyembed' || key === 'smashystream' || key === 'smashy' || key === 'autoembed' || key === 'autoembedco' || key === 'autoembedme') return 'nxsha';
   if (key === 'vidlink' || key === 'vidlinkpro' || key === 'bingeapi') return 'primesrc';
-  if (key === 'cinesrc') return 'rivestream';
   if (key === 'varkai' || key === 'vidsrcto' || key === 'vidsrc') return 'nontongo';
   if (key === 'vidsrcme' || key === 'vidfast' || key === 'vidfastpro' || key === 'vidprime' || key === 'vidnest' || key === 'vidsrccc' || key === 'vidsrcnet' || key === 'vidsrcin' || key === 'vidsrcrip' || key === 'vidsrcxyz' || key === 'vidsrcsh' || key === 'embedsu') {
     return 'twoembed';
@@ -83,13 +81,13 @@ export const STREAMING_SERVERS = [
     description: 'Modern ad-free cinema stream player with clean UI, zero popups, and high-speed delivery'
   },
   {
-    key: 'rivestream',
+    key: 'cinesrc',
     num: '04',
-    name: 'RiveStream PRO',
-    label: 'Server 4 (RiveStream Multi-Mirror)',
-    badge: 'Multi-Server • 4K HLS',
+    name: 'CineSrc PRO',
+    label: 'Server 4 (CineSrc 4K HLS)',
+    badge: '4K HLS • Zero Ads',
     tagColor: 'text-fuchsia-400 bg-fuchsia-500/10 border-fuchsia-500/20',
-    description: 'Multi-source HLS cinema player with instant server failover, dual audio, and external subtitles'
+    description: 'High-speed adaptive HLS cinema player with multi-audio tracks and zero ads'
   },
   {
     key: 'zxcstream',
@@ -128,13 +126,13 @@ export const STREAMING_SERVERS = [
     description: 'Ad-free multi-audio player featuring Hindi & English tracks with instant HLS playback'
   },
   {
-    key: 'vumeto',
+    key: 'cinevu',
     num: '09',
-    name: 'Vumeto PRO',
-    label: 'Server 9 (Vumeto 4K Adaptive)',
-    badge: '4K Adaptive • Multi-Sub',
+    name: 'CineVu PRO',
+    label: 'Server 9 (CineVu Multi-Mirror)',
+    badge: 'Multi-Mirror • Adaptive HLS',
     tagColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
-    description: 'Next-gen 4K adaptive bitrate streaming player with multi-provider failover and clean controls'
+    description: 'Multi-mirror Luma HLS player featuring Prada, Solis & MovieBox sources with clean keyboard controls'
   },
   {
     key: 'atlantic',
@@ -214,9 +212,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://web.nxsha.app/embed/movie/${activeId}`;
         break;
 
-      // ── Server 4: RiveStream PRO (Multi-Server 4K HLS, External Subs) ─────────
-      case 'rivestream':
-        baseStreamUrl = `https://rivestream.pro/embed?type=movie&id=${activeId}`;
+      // ── Server 4: CineSrc PRO (4K HLS, Zero Ads, Multi-Audio) ────────────────
+      case 'cinesrc':
+        baseStreamUrl = `https://cinesrc.st/embed/movie/${activeId}`;
         break;
 
       // ── Server 5: ZXC Stream (Direct MP4 & HLS via /player/) ──────────────────
@@ -239,9 +237,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://4movie.in/embed/movie/${activeId}`;
         break;
 
-      // ── Server 9: Vumeto PRO (4K Adaptive HLS, Multi-Subtitles) ───────────────
-      case 'vumeto':
-        baseStreamUrl = `https://vumeto.xyz/embed/movie/${activeId}`;
+      // ── Server 9: CineVu PRO (Multi-Mirror Luma HLS Player) ──────────────────
+      case 'cinevu':
+        baseStreamUrl = `https://embed.cinevu.icu/embed/movie/${activeId}?source=prada`;
         break;
 
       // ── Server 10: Atlantic Stream (1080p HLS via atlantic.bz/embed/) ─────────
@@ -273,9 +271,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://web.nxsha.app/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
-      // ── Server 4: RiveStream PRO (Multi-Server 4K HLS, External Subs) ─────────
-      case 'rivestream':
-        baseStreamUrl = `https://rivestream.pro/embed?type=tv&id=${activeId}&season=${s}&episode=${ep}`;
+      // ── Server 4: CineSrc PRO (4K HLS, Zero Ads, Multi-Audio) ────────────────
+      case 'cinesrc':
+        baseStreamUrl = `https://cinesrc.st/embed/tv/${activeId}?s=${s}&e=${ep}`;
         break;
 
       // ── Server 5: ZXC Stream (Direct MP4 & HLS via /player/) ──────────────────
@@ -298,9 +296,9 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://4movie.in/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
-      // ── Server 9: Vumeto PRO (4K Adaptive HLS, Multi-Subtitles) ───────────────
-      case 'vumeto':
-        baseStreamUrl = `https://vumeto.xyz/embed/tv/${activeId}/${s}/${ep}`;
+      // ── Server 9: CineVu PRO (Multi-Mirror Luma HLS Player) ──────────────────
+      case 'cinevu':
+        baseStreamUrl = `https://embed.cinevu.icu/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
       // ── Server 10: Atlantic Stream (1080p HLS via atlantic.bz/embed/) ─────────

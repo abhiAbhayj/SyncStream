@@ -27,12 +27,12 @@ assert(DEFAULT_SERVER_KEY === 'twoembed', `Default server is twoembed (got ${DEF
 assert(STREAMING_SERVERS[0].key === 'twoembed', `Server 1 is 2Embed PRO (got ${STREAMING_SERVERS[0].name})`);
 assert(STREAMING_SERVERS[1].key === 'primesrc', `Server 2 is PrimeSRC PRO (got ${STREAMING_SERVERS[1].name})`);
 assert(STREAMING_SERVERS[2].key === 'nxsha', `Server 3 is Nxsha Cinema (got ${STREAMING_SERVERS[2].name})`);
-assert(STREAMING_SERVERS[3].key === 'rivestream', `Server 4 is RiveStream PRO (got ${STREAMING_SERVERS[3].name})`);
+assert(STREAMING_SERVERS[3].key === 'cinesrc', `Server 4 is CineSrc PRO (got ${STREAMING_SERVERS[3].name})`);
 assert(STREAMING_SERVERS[4].key === 'zxcstream', `Server 5 is ZXC Stream (got ${STREAMING_SERVERS[4].name})`);
 assert(STREAMING_SERVERS[5].key === 'nontongo', `Server 6 is NontonGo Cinema (got ${STREAMING_SERVERS[5].name})`);
 assert(STREAMING_SERVERS[6].key === 'framextv', `Server 7 is FrameX Cinema (got ${STREAMING_SERVERS[6].name})`);
 assert(STREAMING_SERVERS[7].key === 'fourmovie', `Server 8 is 4Movie PRO (got ${STREAMING_SERVERS[7].name})`);
-assert(STREAMING_SERVERS[8].key === 'vumeto', `Server 9 is Vumeto PRO (got ${STREAMING_SERVERS[8].name})`);
+assert(STREAMING_SERVERS[8].key === 'cinevu', `Server 9 is CineVu PRO (got ${STREAMING_SERVERS[8].name})`);
 assert(STREAMING_SERVERS[9].key === 'atlantic', `Server 10 is Atlantic Stream (got ${STREAMING_SERVERS[9].name})`);
 
 // Ensure NO server has "vid" in its key, name, or generated URLs
@@ -45,23 +45,24 @@ console.log('\n=== TEST 2: normalizeServerKey Legacy Aliases (All Map to 10 Acti
 assert(normalizeServerKey('twoembed') === 'twoembed', 'twoembed maps to twoembed');
 assert(normalizeServerKey('primesrc') === 'primesrc', 'primesrc maps to primesrc');
 assert(normalizeServerKey('nxsha') === 'nxsha', 'nxsha maps to nxsha');
-assert(normalizeServerKey('rivestream') === 'rivestream', 'rivestream maps to rivestream');
+assert(normalizeServerKey('cinesrc') === 'cinesrc', 'cinesrc maps to cinesrc');
+assert(normalizeServerKey('rivestream') === 'cinesrc', 'rivestream maps to cinesrc');
 assert(normalizeServerKey('zxcstream') === 'zxcstream', 'zxcstream maps to zxcstream');
 assert(normalizeServerKey('nontongo') === 'nontongo', 'nontongo maps to nontongo');
 assert(normalizeServerKey('framextv') === 'framextv', 'framextv maps to framextv');
 assert(normalizeServerKey('fourmovie') === 'fourmovie', 'fourmovie maps to fourmovie');
-assert(normalizeServerKey('vumeto') === 'vumeto', 'vumeto maps to vumeto');
+assert(normalizeServerKey('cinevu') === 'cinevu', 'cinevu maps to cinevu');
+assert(normalizeServerKey('vumeto') === 'cinevu', 'vumeto maps to cinevu');
 assert(normalizeServerKey('atlantic') === 'atlantic', 'atlantic maps to atlantic');
 
 // Legacy fallback mappings
 assert(normalizeServerKey('twoembedskin') === 'twoembed', 'twoembedskin maps to twoembed');
 assert(normalizeServerKey('twoembedbiz') === 'twoembed', 'twoembedbiz maps to twoembed');
-assert(normalizeServerKey('velarium') === 'vumeto', 'velarium maps to vumeto');
+assert(normalizeServerKey('velarium') === 'cinevu', 'velarium maps to cinevu');
 assert(normalizeServerKey('peachify') === 'primesrc', 'peachify maps to primesrc');
 assert(normalizeServerKey('anyembed') === 'nxsha', 'anyembed maps to nxsha');
 assert(normalizeServerKey('vidlink') === 'primesrc', 'vidlink maps to primesrc');
 assert(normalizeServerKey('bingeapi') === 'primesrc', 'bingeapi maps to primesrc');
-assert(normalizeServerKey('cinesrc') === 'rivestream', 'cinesrc maps to rivestream');
 assert(normalizeServerKey('varkai') === 'nontongo', 'varkai maps to nontongo');
 assert(normalizeServerKey('vidsrcto') === 'nontongo', 'vidsrcto maps to nontongo');
 assert(normalizeServerKey('autoembed') === 'nxsha', 'autoembed maps to nxsha');

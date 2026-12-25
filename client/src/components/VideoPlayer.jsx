@@ -1,6 +1,9 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Play, Pause, Volume2, VolumeX, Maximize, RotateCcw, RotateCw, ShieldAlert, Loader2, Gauge, Subtitles, Zap } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, RotateCcw, RotateCw, Loader2, Gauge, Subtitles, Zap } from 'lucide-react';
 import Hls from 'hls.js';
+import { isEditableKeyboardTarget, resolvePlayerKeyAction } from '../utils/playerShortcuts';
+
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 export default function VideoPlayer({ 
   src, 
@@ -19,6 +22,8 @@ export default function VideoPlayer({
   const tapTimerRef = useRef(null);
   const lastTapRef = useRef({ time: 0, side: null });
   const skipTimeoutRef = useRef(null);
+  const keyOsdTimeoutRef = useRef(null);
+  const keyHandlersRef = useRef(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -32,6 +37,13 @@ export default function VideoPlayer({
   const [showSubtitleMenu, setShowSubtitleMenu] = useState(false);
   const [selectedSubtitleTrack, setSelectedSubtitleTrack] = useState(-1);
   const [skipRipple, setSkipRipple] = useState(null); // { side: 'left'|'right', key: number, delta: number }
+  const [keyOsd, setKeyOsd] = useState(null); // { label: string, key: number }
+
+  const showOsd = (label) => {
+    setKeyOsd({ label, key: Date.now() });
+    if (keyOsdTimeoutRef.current) clearTimeout(keyOsdTimeoutRef.current);
+    keyOsdTimeoutRef.current = setTimeout(() => setKeyOsd(null), 950);
+  };
 
   // 0. Attach HLS.js for .m3u8 streams or native video for MP4
   useEffect(() => {
@@ -84,12 +96,24 @@ export default function VideoPlayer({
     return () => {
       if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
       if (skipTimeoutRef.current) clearTimeout(skipTimeoutRef.current);
+      if (keyOsdTimeoutRef.current) clearTimeout(keyOsdTimeoutRef.current);
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
     };
   }, [src]);
+
+  // Keep fullscreen state synced with native Esc / browser exit
+  useEffect(() => {
+    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
+    };
+  }, []);
 
   // 1. Sync playback speed
   useEffect(() => {
@@ -163,7 +187,7 @@ export default function VideoPlayer({
   const handlePlayPause = () => {
     if (!videoRef.current) return;
 
-    if (isPlaying) {
+    if (!videoRef.current.paused) {
       videoRef.current.pause();
       setIsPlaying(false);
       triggerOutboundSync('pause', videoRef.current.currentTime);
@@ -285,6 +309,7 @@ export default function VideoPlayer({
       videoRef.current.muted = nextMute;
       videoRef.current.volume = nextMute ? 0 : volume;
     }
+    showOsd(nextMute ? 'Muted' : `Volume ${Math.round(volume * 100)}%`);
   };
 
   // 6. Fullscreen
@@ -295,11 +320,69 @@ export default function VideoPlayer({
       containerRef.current.requestFullscreen()
         .then(() => setIsFullscreen(true))
         .catch(err => console.error(err));
+      showOsd('Fullscreen');
     } else {
       document.exitFullscreen();
       setIsFullscreen(false);
+      showOsd('Exit Fullscreen');
     }
   };
+
+  keyHandlersRef.current = {
+    handleKeyAction: (action) => {
+      const vid = videoRef.current;
+      if (!vid) return;
+
+      if (action.type === 'toggle_play') {
+        const nextIsPlaying = vid.paused;
+        handlePlayPause();
+        showOsd(nextIsPlaying ? 'Playing' : 'Paused');
+      } else if (action.type === 'seek_relative') {
+        seekRelative(action.delta);
+        showOsd(action.delta < 0 ? `${action.delta}s` : `+${action.delta}s`);
+      } else if (action.type === 'volume_delta') {
+        const nextVol = Math.max(0, Math.min(1, Math.round(((isMuted ? 0 : volume) + action.delta) * 100) / 100));
+        setVolume(nextVol);
+        setIsMuted(nextVol === 0);
+        vid.volume = nextVol;
+        vid.muted = nextVol === 0;
+        showOsd(`Volume ${Math.round(nextVol * 100)}%`);
+      } else if (action.type === 'toggle_mute') {
+        toggleMute();
+      } else if (action.type === 'toggle_fullscreen') {
+        toggleFullscreen();
+      } else if (action.type === 'speed_step') {
+        const idx = SPEED_OPTIONS.indexOf(playbackSpeed);
+        const baseIdx = idx === -1 ? SPEED_OPTIONS.indexOf(1) : idx;
+        const nextIdx = Math.max(0, Math.min(SPEED_OPTIONS.length - 1, baseIdx + action.delta));
+        const nextSpeed = SPEED_OPTIONS[nextIdx];
+        setPlaybackSpeed(nextSpeed);
+        showOsd(`Speed ${nextSpeed}x`);
+      } else if (action.type === 'seek_percent') {
+        const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : duration;
+        if (dur > 0) {
+          const target = (dur * action.percent) / 100;
+          vid.currentTime = target;
+          setCurrentTime(target);
+          triggerOutboundSync('seek', target);
+          showOsd(`Jump ${action.percent}%`);
+        }
+      }
+    }
+  };
+
+  // Global keyboard shortcuts (Space/K Play-Pause, Left/Right or J/L ±10s, Up/Down Vol, M Mute, F Fullscreen, 0-9 %)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!videoRef.current || isEditableKeyboardTarget(e.target, containerRef.current)) return;
+      const action = resolvePlayerKeyAction(e, e.target);
+      if (!action) return;
+      e.preventDefault();
+      keyHandlersRef.current?.handleKeyAction(action);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Format seconds to MM:SS
   const formatTime = (timeInSeconds) => {
@@ -320,8 +403,9 @@ export default function VideoPlayer({
 
   return (
     <div 
-      ref={containerRef} 
-      className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-darkBorder group flex flex-col items-center justify-center select-none"
+      ref={containerRef}
+      tabIndex={0}
+      className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-darkBorder group flex flex-col items-center justify-center select-none focus:outline-none"
     >
       {/* Video element */}
       <video
@@ -375,6 +459,17 @@ export default function VideoPlayer({
               {skipRipple.side === 'left' ? `-${skipRipple.delta}s` : `+${skipRipple.delta}s`}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Keyboard Shortcut Feedback Pill (OSD) */}
+      {keyOsd && (
+        <div
+          key={keyOsd.key}
+          aria-live="polite"
+          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-accentCyan/40 text-xs sm:text-sm font-bold text-white shadow-xl"
+        >
+          {keyOsd.label}
         </div>
       )}
 
@@ -552,9 +647,10 @@ export default function VideoPlayer({
             {/* Fullscreen */}
             <button
               onClick={toggleFullscreen}
-              className="p-1.5 sm:p-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-white transition"
+              title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
+              className="p-1.5 sm:p-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-white transition cursor-pointer"
             >
-              <Maximize className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              {isFullscreen ? <Minimize className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Maximize className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             </button>
           </div>
         </div>
