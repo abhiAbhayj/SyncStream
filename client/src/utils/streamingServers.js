@@ -2,22 +2,22 @@
  * Verified Streaming Server Providers Configuration
  * 10 curated, real-browser verified streaming servers for Movies, TV Series, and Anime.
  * Every server has been verified inside real Chromium iframes with NO X-Frame-Options,
- * NO CSP frame-ancestors blocking, NO captcha gates, and NO "vid" domains/names.
+ * NO CSP frame-ancestors blocking, NO captcha gates, NO blur overlays, and NO "vid" domains/names.
  */
 
-export const DEFAULT_SERVER_KEY = 'twoembed';
+export const DEFAULT_SERVER_KEY = 'nxsha';
 
 const KNOWN_SERVER_KEYS = new Set([
-  'twoembed',
-  'primesrc',
   'nxsha',
+  'flaxmovies',
+  'cinextream',
   'cinesrc',
   'zxcstream',
-  'nontongo',
   'framextv',
   'fourmovie',
   'cinevu',
-  'atlantic'
+  'atlantic',
+  'nxshaspace'
 ]);
 
 export const normalizeServerKey = (serverKey) => {
@@ -25,25 +25,26 @@ export const normalizeServerKey = (serverKey) => {
   const key = serverKey.trim().toLowerCase();
 
   // Primary active 10 servers
-  if (key === 'twoembed') return 'twoembed';
-  if (key === 'primesrc' || key === 'prime') return 'primesrc';
   if (key === 'nxsha' || key === 'nx') return 'nxsha';
+  if (key === 'flaxmovies' || key === 'flax') return 'flaxmovies';
+  if (key === 'cinextream' || key === 'cine') return 'cinextream';
   if (key === 'cinesrc' || key === 'rivestream' || key === 'rive') return 'cinesrc';
   if (key === 'zxcstream' || key === 'zxc') return 'zxcstream';
-  if (key === 'nontongo' || key === 'nontongowin' || key === 'nontongoorg') return 'nontongo';
   if (key === 'framextv' || key === 'framex') return 'framextv';
   if (key === 'fourmovie' || key === '4movie') return 'fourmovie';
   if (key === 'cinevu' || key === 'vumeto' || key === 'velarium' || key === 'velariumcc') return 'cinevu';
   if (key === 'atlantic' || key === 'atlanticst' || key === 'atlanticbz') return 'atlantic';
+  if (key === 'nxshaspace' || key === 'nxshaultra' || key === 'nxspace') return 'nxshaspace';
 
-  // Legacy mappings: map old / deprecated / broken server keys cleanly into active working servers
-  if (key === 'twoembedskin' || key === 'twoembedbiz') return 'twoembed';
-  if (key === 'peachify' || key === 'peach' || key === 'cinemaos' || key === 'moviesapi') return 'primesrc';
+  // Legacy mappings: route deprecated / captcha-gated / broken server keys cleanly into active working servers
+  if (key === 'twoembed' || key === 'twoembedskin' || key === 'twoembedbiz') return 'nxsha';
+  if (key === 'primesrc' || key === 'prime' || key === 'peachify' || key === 'peach' || key === 'cinemaos' || key === 'moviesapi') return 'flaxmovies';
+  if (key === 'nontongo' || key === 'nontongowin' || key === 'nontongoorg') return 'cinextream';
   if (key === 'anyembed' || key === 'smashystream' || key === 'smashy' || key === 'autoembed' || key === 'autoembedco' || key === 'autoembedme') return 'nxsha';
-  if (key === 'vidlink' || key === 'vidlinkpro' || key === 'bingeapi') return 'primesrc';
-  if (key === 'varkai' || key === 'vidsrcto' || key === 'vidsrc') return 'nontongo';
+  if (key === 'vidlink' || key === 'vidlinkpro' || key === 'bingeapi') return 'flaxmovies';
+  if (key === 'varkai' || key === 'vidsrcto' || key === 'vidsrc') return 'cinextream';
   if (key === 'vidsrcme' || key === 'vidfast' || key === 'vidfastpro' || key === 'vidprime' || key === 'vidnest' || key === 'vidsrccc' || key === 'vidsrcnet' || key === 'vidsrcin' || key === 'vidsrcrip' || key === 'vidsrcxyz' || key === 'vidsrcsh' || key === 'embedsu') {
-    return 'twoembed';
+    return 'nxsha';
   }
   if (key === 'multiembed' || key === 'superembed' || key === 'vidsrcpm' || key === 'vidsrcicu') {
     return 'fourmovie';
@@ -54,31 +55,31 @@ export const normalizeServerKey = (serverKey) => {
 
 export const STREAMING_SERVERS = [
   {
-    key: 'twoembed',
+    key: 'nxsha',
     num: '01',
-    name: '2Embed PRO',
-    label: 'Server 1 (2Embed PRO Zero Ads)',
-    badge: 'HTML5 • Zero Ads',
+    name: 'Nxsha Cinema',
+    label: 'Server 1 (Nxsha Cinema HD)',
+    badge: 'Multi-Audio • HD',
     tagColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    description: 'Ultra-fast HTML5 streaming player with multi-language subtitle tracks and zero intrusive ads'
+    description: 'Ultra-fast ad-free cinema player with direct playback, multi-audio Hindi/English tracks, and soft subtitles'
   },
   {
-    key: 'primesrc',
+    key: 'flaxmovies',
     num: '02',
-    name: 'PrimeSRC PRO',
-    label: 'Server 2 (PrimeSRC Fast HLS)',
+    name: 'FlaxMovies PRO',
+    label: 'Server 2 (FlaxMovies PRO HLS)',
     badge: 'Fast HLS • Zero Ads',
     tagColor: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
-    description: 'High-speed dedicated HLS cinema engine with instant buffering and multi-subtitles'
+    description: 'Clean high-speed HLS player supporting Movies, TV series, and Anime with zero captcha or blur overlays'
   },
   {
-    key: 'nxsha',
+    key: 'cinextream',
     num: '03',
-    name: 'Nxsha Cinema',
-    label: 'Server 3 (Nxsha Cinema HD)',
-    badge: 'Clean Player • HD',
+    name: 'Cinextream PRO',
+    label: 'Server 3 (Cinextream AutoPlay)',
+    badge: 'AutoPlay • 1080p HLS',
     tagColor: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
-    description: 'Modern ad-free cinema stream player with clean UI, zero popups, and high-speed delivery'
+    description: 'Instant autoplay HD streaming engine with clean controls and multi-server failover'
   },
   {
     key: 'cinesrc',
@@ -99,49 +100,49 @@ export const STREAMING_SERVERS = [
     description: 'High-bitrate direct MP4 and HLS engine with multi-language audio and soft subtitles'
   },
   {
-    key: 'nontongo',
-    num: '06',
-    name: 'NontonGo Cinema',
-    label: 'Server 6 (NontonGo Multi-Audio)',
-    badge: 'Multi-Audio • XFO Free',
-    tagColor: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
-    description: 'Dedicated multi-audio stream player with explicit iframe permission and international tracks'
-  },
-  {
     key: 'framextv',
-    num: '07',
+    num: '06',
     name: 'FrameX Cinema',
-    label: 'Server 7 (FrameX 4K HLS)',
+    label: 'Server 6 (FrameX 4K HLS)',
     badge: '4K HLS • Soft Subs',
     tagColor: 'text-teal-400 bg-teal-500/10 border-teal-500/20',
     description: 'High-speed adaptive HLS cinema player with multi-server fallback and soft subtitles'
   },
   {
     key: 'fourmovie',
-    num: '08',
+    num: '07',
     name: '4Movie PRO',
-    label: 'Server 8 (4Movie Multi-Audio Zero Ads)',
+    label: 'Server 7 (4Movie Multi-Audio Zero Ads)',
     badge: 'Hindi/Dual Audio • Zero Ads',
     tagColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
     description: 'Ad-free multi-audio player featuring Hindi & English tracks with instant HLS playback'
   },
   {
     key: 'cinevu',
-    num: '09',
+    num: '08',
     name: 'CineVu PRO',
-    label: 'Server 9 (CineVu Multi-Mirror)',
+    label: 'Server 8 (CineVu Multi-Mirror)',
     badge: 'Multi-Mirror • Adaptive HLS',
     tagColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
     description: 'Multi-mirror Luma HLS player featuring Prada, Solis & MovieBox sources with clean keyboard controls'
   },
   {
     key: 'atlantic',
-    num: '10',
+    num: '09',
     name: 'Atlantic Stream',
-    label: 'Server 10 (Atlantic Fast Failover)',
+    label: 'Server 9 (Atlantic Fast Failover)',
     badge: '1080p HLS • Multi-Lang',
     tagColor: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
     description: 'Global content player supporting movies, series, and anime with 1080p HLS and skip-intro'
+  },
+  {
+    key: 'nxshaspace',
+    num: '10',
+    name: 'Nxsha Ultra',
+    label: 'Server 10 (Nxsha Ultra Mirror)',
+    badge: 'Clean Mirror • 1080p',
+    tagColor: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
+    description: 'Dedicated redundant Nxsha edge mirror with multi-audio tracks and fast buffering'
   }
 ];
 
@@ -195,21 +196,19 @@ export const getEmbedStreamUrl = ({
 
   if (mediaType === 'movie') {
     switch (resolvedKey) {
-      // ── Server 1: 2Embed PRO (HTML5, Zero Ads, Multi-Subtitles) ───────────────
-      case 'twoembed':
-        baseStreamUrl = `https://www.2embed.cc/embed/${activeId}`;
-        break;
-
-      // ── Server 2: PrimeSRC PRO (Fast HLS, Zero Ads, Multi-Subtitles) ──────────
-      case 'primesrc':
-        baseStreamUrl = (cleanImdbId && !cleanTmdbId)
-          ? `https://primesrc.me/embed/movie?imdb=${cleanImdbId}&a=1`
-          : `https://primesrc.me/embed/movie?tmdb=${activeId}&a=1`;
-        break;
-
-      // ── Server 3: Nxsha Cinema (Clean Player, HD, Zero Popups) ────────────────
+      // ── Server 1: Nxsha Cinema (Clean Player, HD, Multi-Audio) ───────────────
       case 'nxsha':
-        baseStreamUrl = `https://web.nxsha.app/embed/movie/${activeId}`;
+        baseStreamUrl = `https://web.nxsha.app/embed/movie/${activeId}?autoplay=true&disable_dl_button=true`;
+        break;
+
+      // ── Server 2: FlaxMovies PRO (Fast HLS, Zero Ads, No Blur) ────────────────
+      case 'flaxmovies':
+        baseStreamUrl = `https://flaxmovies.xyz/embed/movie/${activeId}`;
+        break;
+
+      // ── Server 3: Cinextream PRO (Instant AutoPlay 1080p HLS) ──────────────────
+      case 'cinextream':
+        baseStreamUrl = `https://cinextream.cc/api/embed/movie/${activeId}?autoplay=true`;
         break;
 
       // ── Server 4: CineSrc PRO (4K HLS, Zero Ads, Multi-Audio) ────────────────
@@ -222,53 +221,51 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://zxcstream.cc/player/movie/${activeId}`;
         break;
 
-      // ── Server 6: NontonGo Cinema (Multi-Audio, Explicit Iframe Allow) ────────
-      case 'nontongo':
-        baseStreamUrl = `https://www.nontongo.win/embed/movie/${activeId}`;
-        break;
-
-      // ── Server 7: FrameX Cinema (4K HLS via framextv.fun/embed/) ──────────────
+      // ── Server 6: FrameX Cinema (4K HLS via framextv.app/embed/) ──────────────
       case 'framextv':
-        baseStreamUrl = `https://framextv.fun/embed/movie/${activeId}`;
+        baseStreamUrl = `https://framextv.app/embed/movie/${activeId}`;
         break;
 
-      // ── Server 8: 4Movie PRO (Zero Ads, Hindi & Multi-Audio HLS) ──────────────
+      // ── Server 7: 4Movie PRO (Zero Ads, Hindi & Multi-Audio HLS) ──────────────
       case 'fourmovie':
         baseStreamUrl = `https://4movie.in/embed/movie/${activeId}`;
         break;
 
-      // ── Server 9: CineVu PRO (Multi-Mirror Luma HLS Player) ──────────────────
+      // ── Server 8: CineVu PRO (Multi-Mirror Luma HLS Player) ──────────────────
       case 'cinevu':
         baseStreamUrl = `https://embed.cinevu.icu/embed/movie/${activeId}?source=prada`;
         break;
 
-      // ── Server 10: Atlantic Stream (1080p HLS via atlantic.bz/embed/) ─────────
+      // ── Server 9: Atlantic Stream (1080p HLS via atlantic.st/embed/) ─────────
       case 'atlantic':
-        baseStreamUrl = `https://atlantic.bz/embed/movie/${activeId}`;
+        baseStreamUrl = `https://atlantic.st/embed/movie/${activeId}`;
+        break;
+
+      // ── Server 10: Nxsha Ultra (Clean Mirror Engine) ──────────────────────────
+      case 'nxshaspace':
+        baseStreamUrl = `https://nxsha.space/embed/movie/${activeId}`;
         break;
 
       default:
-        baseStreamUrl = `https://www.2embed.cc/embed/${activeId}`;
+        baseStreamUrl = `https://web.nxsha.app/embed/movie/${activeId}?autoplay=true&disable_dl_button=true`;
         break;
     }
   } else {
     // TV Shows and Anime
     switch (resolvedKey) {
-      // ── Server 1: 2Embed PRO (HTML5, Zero Ads, Multi-Subtitles) ───────────────
-      case 'twoembed':
-        baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}/${s}/${ep}`;
-        break;
-
-      // ── Server 2: PrimeSRC PRO (Fast HLS, Zero Ads, Multi-Subtitles) ──────────
-      case 'primesrc':
-        baseStreamUrl = (cleanImdbId && !cleanTmdbId)
-          ? `https://primesrc.me/embed/tv?imdb=${cleanImdbId}&season=${s}&episode=${ep}&a=1`
-          : `https://primesrc.me/embed/tv?tmdb=${activeId}&season=${s}&episode=${ep}&a=1`;
-        break;
-
-      // ── Server 3: Nxsha Cinema (Clean Player, HD, Zero Popups) ────────────────
+      // ── Server 1: Nxsha Cinema (Clean Player, HD, Multi-Audio) ───────────────
       case 'nxsha':
-        baseStreamUrl = `https://web.nxsha.app/embed/tv/${activeId}/${s}/${ep}`;
+        baseStreamUrl = `https://web.nxsha.app/embed/tv/${activeId}/${s}/${ep}?autoplay=true&disable_dl_button=true`;
+        break;
+
+      // ── Server 2: FlaxMovies PRO (Fast HLS, Zero Ads, No Blur) ────────────────
+      case 'flaxmovies':
+        baseStreamUrl = `https://flaxmovies.xyz/embed/tv/${activeId}/${s}/${ep}`;
+        break;
+
+      // ── Server 3: Cinextream PRO (Instant AutoPlay 1080p HLS) ──────────────────
+      case 'cinextream':
+        baseStreamUrl = `https://cinextream.cc/api/embed/tv/${activeId}/${s}/${ep}?autoplay=true`;
         break;
 
       // ── Server 4: CineSrc PRO (4K HLS, Zero Ads, Multi-Audio) ────────────────
@@ -281,33 +278,33 @@ export const getEmbedStreamUrl = ({
         baseStreamUrl = `https://zxcstream.cc/player/tv/${activeId}/${s}/${ep}`;
         break;
 
-      // ── Server 6: NontonGo Cinema (Multi-Audio, Explicit Iframe Allow) ────────
-      case 'nontongo':
-        baseStreamUrl = `https://nontongo.win/embed/tv/${activeId}/${s}/${ep}`;
-        break;
-
-      // ── Server 7: FrameX Cinema (4K HLS via framextv.fun/embed/) ──────────────
+      // ── Server 6: FrameX Cinema (4K HLS via framextv.app/embed/) ──────────────
       case 'framextv':
-        baseStreamUrl = `https://framextv.fun/embed/tv/${activeId}/${s}/${ep}`;
+        baseStreamUrl = `https://framextv.app/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
-      // ── Server 8: 4Movie PRO (Zero Ads, Hindi & Multi-Audio HLS) ──────────────
+      // ── Server 7: 4Movie PRO (Zero Ads, Hindi & Multi-Audio HLS) ──────────────
       case 'fourmovie':
         baseStreamUrl = `https://4movie.in/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
-      // ── Server 9: CineVu PRO (Multi-Mirror Luma HLS Player) ──────────────────
+      // ── Server 8: CineVu PRO (Multi-Mirror Luma HLS Player) ──────────────────
       case 'cinevu':
-        baseStreamUrl = `https://embed.cinevu.icu/embed/tv/${activeId}/${s}/${ep}`;
+        baseStreamUrl = `https://embed.cinevu.icu/embed/tv/${activeId}/${s}/${ep}?source=prada`;
         break;
 
-      // ── Server 10: Atlantic Stream (1080p HLS via atlantic.bz/embed/) ─────────
+      // ── Server 9: Atlantic Stream (1080p HLS via atlantic.st/embed/) ─────────
       case 'atlantic':
-        baseStreamUrl = `https://atlantic.bz/embed/tv/${activeId}/${s}/${ep}`;
+        baseStreamUrl = `https://atlantic.st/embed/tv/${activeId}/${s}/${ep}`;
+        break;
+
+      // ── Server 10: Nxsha Ultra (Clean Mirror Engine) ──────────────────────────
+      case 'nxshaspace':
+        baseStreamUrl = `https://nxsha.space/embed/tv/${activeId}/${s}/${ep}`;
         break;
 
       default:
-        baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}/${s}/${ep}`;
+        baseStreamUrl = `https://web.nxsha.app/embed/tv/${activeId}/${s}/${ep}?autoplay=true&disable_dl_button=true`;
         break;
     }
   }

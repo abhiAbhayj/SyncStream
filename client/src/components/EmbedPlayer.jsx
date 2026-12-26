@@ -326,6 +326,7 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
 
       {/* Embedded Player Iframe with Complete Media Permissions and ZERO Sandbox */}
       <iframe
+        key={embedUrl}
         ref={iframeRef}
         src={embedUrl}
         title={title || 'Media Streaming Embed'}
