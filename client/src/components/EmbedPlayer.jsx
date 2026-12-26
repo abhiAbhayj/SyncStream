@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2, MonitorOff, Maximize, Minimize, Keyboard } from 'lucide-react';
+import { Loader2, MonitorOff } from 'lucide-react';
 import { isEditableKeyboardTarget, resolvePlayerKeyAction, dispatchEmbedPostMessage } from '../utils/playerShortcuts';
 
 export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEvent = null, onProgressUpdate = null }) {
@@ -7,20 +7,12 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
   const iframeRef = useRef(null);
   const containerRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [keyOsd, setKeyOsd] = useState(null);
 
   const isPlayingRef = useRef(true);
   const isMutedRef = useRef(false);
   const volumeRef = useRef(1);
   const trackedTimeRef = useRef(Number(initialTime) || 0);
-  const keyOsdTimerRef = useRef(null);
   const keyHandlersRef = useRef(null);
-
-  const showOsd = (label) => {
-    setKeyOsd({ label, key: Date.now() });
-    if (keyOsdTimerRef.current) clearTimeout(keyOsdTimerRef.current);
-    keyOsdTimerRef.current = setTimeout(() => setKeyOsd(null), 950);
-  };
 
   useEffect(() => {
     trackedTimeRef.current = Number(initialTime) || 0;
@@ -126,7 +118,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
       } else if (containerRef.current.msRequestFullscreen) {
         containerRef.current.msRequestFullscreen();
       }
-      showOsd('Fullscreen');
     } else {
       if (document.exitFullscreen) {
         document.exitFullscreen().catch((err) => console.error(err));
@@ -135,7 +126,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
       } else if (document.msExitFullscreen) {
         document.msExitFullscreen();
       }
-      showOsd('Exit Fullscreen');
     }
   };
 
@@ -152,7 +142,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
         const nextPlay = !isPlayingRef.current;
         isPlayingRef.current = nextPlay;
         dispatchEmbedPostMessage(cw, nextPlay ? 'play' : 'pause');
-        showOsd(nextPlay ? 'Play' : 'Pause');
         return;
       }
 
@@ -160,7 +149,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
         const nextTime = Math.max(0, trackedTimeRef.current + action.delta);
         trackedTimeRef.current = nextTime;
         dispatchEmbedPostMessage(cw, 'seek', { time: nextTime, delta: action.delta });
-        showOsd(action.delta < 0 ? `Rewind ${action.delta}s` : `Forward +${action.delta}s`);
         return;
       }
 
@@ -168,7 +156,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
         const nextMute = !isMutedRef.current;
         isMutedRef.current = nextMute;
         dispatchEmbedPostMessage(cw, 'mute', nextMute);
-        showOsd(nextMute ? 'Muted' : 'Unmuted');
         return;
       }
 
@@ -177,7 +164,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
         volumeRef.current = nextVol;
         isMutedRef.current = nextVol === 0;
         dispatchEmbedPostMessage(cw, 'volume', nextVol);
-        showOsd(`Volume ${Math.round(nextVol * 100)}%`);
       }
     }
   };
@@ -201,7 +187,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      if (keyOsdTimerRef.current) clearTimeout(keyOsdTimerRef.current);
     };
   }, [embedUrl]);
 
@@ -301,7 +286,7 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
 
   if (!embedUrl) {
     return (
-      <div className="flex flex-col items-center justify-center aspect-video w-full rounded-2xl bg-darkCard border border-darkBorder text-center p-6 gap-3">
+      <div className="flex flex-col items-center justify-center aspect-video w-full rounded-2xl bg-darkCard border-0 text-center p-6 gap-3">
         <MonitorOff className="w-12 h-12 text-gray-500" />
         <h4 className="text-lg font-bold text-gray-300">No Streaming URL Provided</h4>
         <p className="text-sm text-gray-500 max-w-sm">No streaming configuration is available for this content type.</p>
@@ -313,30 +298,19 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
     <div
       ref={containerRef}
       tabIndex={0}
-      className={`relative w-full ${isFullscreen ? 'h-screen' : 'aspect-video'} rounded-2xl overflow-hidden bg-black border border-darkBorder shadow-2xl transition-all duration-300 group focus:outline-none`}
+      className={`relative w-full ${isFullscreen ? 'h-screen' : 'aspect-video'} rounded-2xl overflow-hidden bg-black border-0 shadow-2xl transition-all duration-300 focus:outline-none`}
     >
-      {/* Keyboard Shortcut Feedback Pill (OSD) */}
-      {keyOsd && (
-        <div
-          key={keyOsd.key}
-          aria-live="polite"
-          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-accentCyan/40 text-xs sm:text-sm font-bold text-white shadow-xl"
-        >
-          {keyOsd.label}
-        </div>
-      )}
-
-      {/* High-End Clean Loading Overlay */}
+      {/* High-End Clean Loading Overlay (no blur) */}
       {loading && (
         <div
           onClick={() => {
             setLoading(false);
             try { iframeRef.current?.focus(); } catch {}
           }}
-          className="absolute inset-0 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center gap-3 z-10 select-none cursor-pointer"
+          className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center gap-3 z-10 select-none cursor-pointer"
           title="Click to dismiss overlay"
         >
-          <div className="relative p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 shadow-xl">
+          <div className="relative p-3.5 rounded-2xl bg-white/[0.04] shadow-xl">
             <Loader2 className="w-8 h-8 animate-spin text-accentCyan" />
           </div>
           <div className="flex flex-col items-center gap-1 px-4 text-center">
@@ -364,31 +338,6 @@ export default function EmbedPlayer({ embedUrl, title, initialTime = 0, syncEven
         referrerPolicy="origin-when-cross-origin"
         onLoad={() => setLoading(false)}
       />
-
-      {/* Floating Controls Bar (Top Right) */}
-      <div className="absolute top-3 right-3 z-30 flex items-center gap-2">
-        <div
-          title="Player shortcuts: Space/K Play-Pause, Left/Right or J/L Seek ±10s, M Mute, F Fullscreen"
-          className="hidden md:flex items-center gap-1.5 bg-black/70 text-gray-300 px-2.5 py-1.5 rounded-xl backdrop-blur-md border border-white/10 text-[11px] font-medium opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
-        >
-          <Keyboard className="w-3.5 h-3.5 text-accentCyan" />
-          <span>Space • ←/→ 10s • M • F</span>
-        </div>
-
-        {/* Fullscreen Button */}
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          title={isFullscreen ? 'Exit Fullscreen (F / Esc)' : 'Enter Fullscreen (F)'}
-          className="bg-black/70 hover:bg-black/90 text-gray-300 hover:text-white p-2 rounded-xl backdrop-blur-md border border-white/10 shadow-lg transition hover:scale-105 active:scale-95 cursor-pointer"
-        >
-          {isFullscreen ? (
-            <Minimize className="w-4 h-4 text-accentCyan" />
-          ) : (
-            <Maximize className="w-4 h-4 text-accentCyan" />
-          )}
-        </button>
-      </div>
     </div>
   );
 }

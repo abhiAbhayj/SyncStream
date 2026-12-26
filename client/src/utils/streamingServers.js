@@ -203,8 +203,8 @@ export const getEmbedStreamUrl = ({
       // ── Server 2: PrimeSRC PRO (Fast HLS, Zero Ads, Multi-Subtitles) ──────────
       case 'primesrc':
         baseStreamUrl = (cleanImdbId && !cleanTmdbId)
-          ? `https://primesrc.me/embed/movie?imdb=${cleanImdbId}`
-          : `https://primesrc.me/embed/movie?tmdb=${activeId}`;
+          ? `https://primesrc.me/embed/movie?imdb=${cleanImdbId}&a=1`
+          : `https://primesrc.me/embed/movie?tmdb=${activeId}&a=1`;
         break;
 
       // ── Server 3: Nxsha Cinema (Clean Player, HD, Zero Popups) ────────────────
@@ -256,14 +256,14 @@ export const getEmbedStreamUrl = ({
     switch (resolvedKey) {
       // ── Server 1: 2Embed PRO (HTML5, Zero Ads, Multi-Subtitles) ───────────────
       case 'twoembed':
-        baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}&s=${s}&e=${ep}`;
+        baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}/${s}/${ep}`;
         break;
 
       // ── Server 2: PrimeSRC PRO (Fast HLS, Zero Ads, Multi-Subtitles) ──────────
       case 'primesrc':
         baseStreamUrl = (cleanImdbId && !cleanTmdbId)
-          ? `https://primesrc.me/embed/tv?imdb=${cleanImdbId}&season=${s}&episode=${ep}`
-          : `https://primesrc.me/embed/tv?tmdb=${activeId}&season=${s}&episode=${ep}`;
+          ? `https://primesrc.me/embed/tv?imdb=${cleanImdbId}&season=${s}&episode=${ep}&a=1`
+          : `https://primesrc.me/embed/tv?tmdb=${activeId}&season=${s}&episode=${ep}&a=1`;
         break;
 
       // ── Server 3: Nxsha Cinema (Clean Player, HD, Zero Popups) ────────────────
@@ -307,7 +307,7 @@ export const getEmbedStreamUrl = ({
         break;
 
       default:
-        baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}&s=${s}&e=${ep}`;
+        baseStreamUrl = `https://www.2embed.cc/embedtv/${activeId}/${s}/${ep}`;
         break;
     }
   }
